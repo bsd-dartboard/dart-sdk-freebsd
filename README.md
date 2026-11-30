@@ -2,7 +2,7 @@
 
 A FreeBSD port of the [Dart SDK](https://dart.dev/), `lang/dart`. It builds the full SDK natively on FreeBSD: the VM, the `dart` tool (`create`, `pub`, `analyze`, `format`, `test`, `run`) and the compilers (`dart compile exe`, `js` and `wasm`).
 
-**Status:** `lang/dart` is in the FreeBSD ports tree at Dart 3.13.5; this repository holds the port's next version, Dart 3.14.1, for FreeBSD 14.5 and later. On amd64 it builds and passes `poudriere testport` on FreeBSD 15.1. aarch64 is untested: its bootstrap was cross-compiled and has only run under emulation (see [`docs/bootstrap.md`](docs/bootstrap.md#aarch64)). Reports from aarch64 hardware are welcome.
+**Status:** `lang/dart` is in the FreeBSD ports tree at Dart 3.13.5; this repository holds the port's next version, Dart 3.14.1, for FreeBSD 14.5 and later. On amd64 it builds and passes `poudriere testport` on FreeBSD 15.1 and 14.5. On aarch64, FreeBSD's package builders have built the 3.13.5 port natively on arm64 hardware; the 3.14.1 aarch64 bootstrap was cross-compiled and so far only tested under emulation (see [`docs/bootstrap.md`](docs/bootstrap.md#aarch64)). Reports from aarch64 hardware are welcome.
 
 ## Installing
 
