@@ -2,7 +2,7 @@
 
 A FreeBSD port of the [Dart SDK](https://dart.dev/), `lang/dart`. It builds the full SDK natively on FreeBSD: the VM, the `dart` tool (`create`, `pub`, `analyze`, `format`, `test`, `run`) and the compilers (`dart compile exe`, `js` and `wasm`).
 
-**Status:** Dart 3.13.5 on FreeBSD 15.1 and 14.5. On amd64 the port builds and passes `poudriere testport`, but it isn't in the FreeBSD ports tree yet. aarch64 is untested: its bootstrap was cross-compiled and has only run under emulation (see [`docs/bootstrap.md`](docs/bootstrap.md#aarch64)). Reports from aarch64 hardware are welcome.
+**Status:** `lang/dart` is in the FreeBSD ports tree at Dart 3.13.5; this repository holds the port's next version, Dart 3.14.1, for FreeBSD 14.5 and later. On amd64 it builds and passes `poudriere testport` on FreeBSD 15.1. aarch64 is untested: its bootstrap was cross-compiled and has only run under emulation (see [`docs/bootstrap.md`](docs/bootstrap.md#aarch64)). Reports from aarch64 hardware are welcome.
 
 ## Installing
 
@@ -31,13 +31,13 @@ The very first bootstrap came from Linux, and so did the first 3.13.5 source dis
 
 The port applies its changes from [`lang/dart/files/`](lang/dart/files/): ordinary `make makepatch` patches, one per patched source file.
 
-The same changes are also in [`patches/3.13.5/`](patches/3.13.5/) as a `git format-patch` series, one change per commit, with a commit message explaining each one. That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
+The same changes are also in [`patches/3.14.1/`](patches/3.14.1/) as a `git format-patch` series (and in [`patches/3.13.5/`](patches/3.13.5/) for the previous version), one change per commit, with a commit message explaining each one. That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
 
 FreeBSD is built as a variant of Linux, which the Dart VM already does (`__FreeBSD__` maps to `DART_HOST_OS_LINUX`). The FreeBSD-specific changes are guarded so they don't affect other platforms. The series is written to be sent to the Dart project; versions rebased onto Dart's current `main` are on [`pattems/dart-sdk`](https://github.com/pattems/dart-sdk/branches).
 
 ## Tests
 
-Dart's VM test suites (`vm`, `standalone`, `ffi`, `lib`, `corelib` and `language`) were run on FreeBSD 15.1 with the port's patches: of 12,629 tests, 12,524 pass and 105 fail. 100 of the failures also fail on Linux with unpatched Dart 3.13.5. The other five fail only on FreeBSD:
+For Dart 3.13.5, Dart's VM test suites (`vm`, `standalone`, `ffi`, `lib`, `corelib` and `language`) were run on FreeBSD 15.1 with the port's patches: of 12,629 tests, 12,524 pass and 105 fail. 100 of the failures also fail on Linux with unpatched Dart 3.13.5. The other five fail only on FreeBSD:
 
 | Test | Why it fails on FreeBSD |
 |---|---|

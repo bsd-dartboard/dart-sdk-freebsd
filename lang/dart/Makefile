@@ -1,5 +1,5 @@
 PORTNAME=	dart
-DISTVERSION=	3.13.5
+DISTVERSION=	3.14.1
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/pattems/dart-sdk-freebsd/releases/download/${DISTVERSION}/
 DISTFILES=	dart-sdk-${DISTVERSION}-src${EXTRACT_SUFX} \
@@ -36,7 +36,7 @@ BINARY_ALIAS=	git=false python3=${PYTHON_CMD}
 # SDK, used to run the Dart parts of the build. Both are made with the tools
 # in https://github.com/pattems/dart-sdk-freebsd: tools/make-dist.sh for
 # the source, and docs/bootstrap.md describes the bootstraps.
-BOOTSTRAP_VERSION=	3.13.5
+BOOTSTRAP_VERSION=	3.14.1
 
 DART_ARCH=	${ARCH:S/aarch64/arm64/:S/amd64/x64/}
 
@@ -59,12 +59,6 @@ GN_ARGS=	target_os="freebsd" \
 		dart_debug=false \
 		dart_runtime_mode="develop" \
 		is_clang=true \
-		dart_stripped_binary="exe.stripped/dart" \
-		dartvm_stripped_binary="exe.stripped/dartvm" \
-		dart_aotruntime_stripped_binary="exe.stripped/dartaotruntime_product" \
-		gen_snapshot_stripped_binary="exe.stripped/gen_snapshot_product" \
-		analyze_snapshot_binary="exe.stripped/analyze_snapshot" \
-		wasm_opt_stripped_binary="exe.stripped/wasm-opt" \
 		use_rbe=false \
 		verify_sdk_hash=false \
 		dart_version_git_info=false \
@@ -83,8 +77,8 @@ DISTFILES=	dart-sdk-${DISTVERSION}-src${EXTRACT_SUFX} \
 .endif
 
 SDKDIR=		lib/dart
-SDK_PROGRAMS=	bin/dart bin/dartaotruntime bin/dartvm bin/utils/gen_snapshot \
-		bin/utils/wasm-opt
+SDK_PROGRAMS=	bin/dart bin/dartaotruntime bin/dartcliruntime bin/dartvm \
+		bin/utils/gen_snapshot bin/utils/wasm-opt
 
 post-extract:
 	${MV} ${WRKDIR}/dart-sdk ${WRKSRC}/tools/sdks/dart-sdk
@@ -114,9 +108,9 @@ do-install:
 	cd ${WRKSRC}/out/release/dart-sdk && \
 		${COPYTREE_SHARE} . ${STAGEDIR}${PREFIX}/${SDKDIR}
 	${FIND} ${STAGEDIR}${PREFIX}/${SDKDIR} -name '*.sym' -delete
-# The SDK already contains the stripped binaries (see *_stripped_binary),
-# but not stripped AOT snapshots, which are ELF shared objects with
-# DWARF. The VM doesn't need it for Dart stack traces.
+# The SDK already contains the stripped binaries (the build copies them
+# from exe.stripped/), but not stripped AOT snapshots, which are ELF
+# shared objects with DWARF. The VM doesn't need it for Dart stack traces.
 	${STRIP_CMD} ${STAGEDIR}${PREFIX}/${SDKDIR}/bin/snapshots/*_aot.dart.snapshot \
 		${STAGEDIR}${PREFIX}/${SDKDIR}/bin/snapshots/dart2bytecode.dart.snapshot \
 		${STAGEDIR}${PREFIX}/${SDKDIR}/bin/snapshots/dart2wasm_product.snapshot

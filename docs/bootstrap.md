@@ -12,7 +12,8 @@ Each Dart release pins the SDK its build uses in `DEPS` (`sdk_tag`), and that's 
 |---|---|
 | 3.12.0 | 3.12.0-210.1.beta |
 | 3.13.0 – 3.13.5 | 3.13.0-103.1.beta |
-| 3.14.0 (beta) | 3.14.0-75.0.dev |
+| 3.14.0 betas | 3.14.0-75.0.dev |
+| 3.14.0 – 3.14.1 | 3.14.0-226.0.dev |
 
 The in-tree packages set their minimum SDK to match, so the requirement is real: `pkg/dev_compiler` in 3.14 requires `^3.14.0-0`, which no 3.13 SDK satisfies. Unlike Go and Rust, a new minor release can't be built with the previous release's bootstrap. Patch releases (3.13.x) keep the same pin, so one bootstrap covers a whole minor version.
 
@@ -48,17 +49,30 @@ Starting from the published 3.13.5 bootstrap, on FreeBSD 15.1 amd64 with the Lin
 
 All 26 patches applied to both tags. On `3.14.0-211.1.beta`, two needed small conflict fixes for nearby upstream changes: a new `#include` next to ours, and upstream's new MemorySanitizer wrappers for the `stat` functions, which the `/dev/fd` change now calls.
 
+### The 3.14.1 bootstrap (November 2026)
+
+3.14.1 pins `3.14.0-226.0.dev`, one step further along the same chain:
+
+| Step | Host SDK | Result |
+|---|---|---|
+| Build `3.14.0-226.0.dev` | `3.14.0-75.0.dev` | `create_sdk` succeeds |
+| Make the `3.14.1` source | `3.14.0-226.0.dev` (for the hooks) | `dart-sdk-3.14.1-src.tar.xz` |
+| Build `3.14.1` | `3.14.0-226.0.dev` | `create_sdk` succeeds; `dart compile exe` produces working FreeBSD executables |
+
+The amd64 3.14.1 build, with `*.sym` removed and all ELF files stripped, is the 3.14.1 bootstrap. Of the 26 patches, the first (retrying `sendfile64()` on EINTR) is in 3.14.1 upstream; the other 25 are `patches/3.14.1/`, with the same two conflict fixes as on the beta.
+
 ## aarch64
 
-The 3.13.5 aarch64 bootstrap was cross-compiled on FreeBSD 15.1 amd64, not built natively. It's the port's source and patches, built with the amd64 bootstrap as the host SDK and these changes to the port's GN arguments:
+The aarch64 bootstraps (3.13.5 and 3.14.1) were cross-compiled on FreeBSD 15.1 amd64, not built natively. Each is the port's source and patches, built with the same version's amd64 bootstrap as the host SDK and these changes to the port's GN arguments:
 
 ```
 host_cpu = "x64"
 target_cpu = "arm64"
 dart_target_arch = "arm64"
 dart_snapshot_kind = "kernel"
+freebsd_clang_dir = "<directory with the wrappers below>"
 ```
 
 The C and C++ compilers are the base system's clang, behind a wrapper that adds `--sysroot` (the `lib`, `usr/lib`, `usr/include` and `usr/libdata` directories of FreeBSD 15.1's arm64 `base.txz`) to aarch64 command lines only. Setting GN's `target_sysroot` instead also applies it to the host toolchain, which breaks the x64 build tools. `dart_snapshot_kind` is `kernel` because app-jit snapshots come from a training run, which can't run on a different CPU, so the bundled tools start a little more slowly than in a native build. As in the amd64 bootstrap, the `*.sym` files were removed and the AOT snapshots in `bin/snapshots` stripped.
 
-It has only been tested in a FreeBSD 15.1 arm64 virtual machine under QEMU (Cortex-A72): it runs the build's Dart code, and `dart create`, `pub get`, `analyze`, `test` and `compile exe` work. A native build of the port on aarch64 hardware hasn't been done yet. Once one is, the next aarch64 bootstrap can be built natively like the amd64 one.
+They have only been tested in a FreeBSD 15.1 arm64 virtual machine under QEMU (Cortex-A72). In both, `dart create`, `pub get`, `analyze`, `test` and `compile exe` work; the 3.13.5 one also ran the build's Dart code (part of a native build, stopped for time). A native build of the port on aarch64 hardware hasn't been done yet. Once one is, the next aarch64 bootstrap can be built natively like the amd64 one.

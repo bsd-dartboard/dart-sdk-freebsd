@@ -1,0 +1,25 @@
+From dcd472555db351fddfef483284897ca25f424c04 Mon Sep 17 00:00:00 2001
+From: Pattems <patrick@crandol.com>
+Date: Mon, 5 Oct 2026 20:20:00 -0400
+Subject: [PATCH 23/25] [infra] Allow running tools/test.py on FreeBSD
+
+FileDescriptorLimitIncreaser() asserted that the host is Linux, macOS or
+Windows. FreeBSD's default descriptor limit is high enough, so treat it
+like Linux.
+---
+ tools/utils.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tools/utils.py b/tools/utils.py
+index 93931160eae..ff56256c5be 100644
+--- a/tools/utils.py
++++ b/tools/utils.py
+@@ -1007,7 +1007,7 @@ def FileDescriptorLimitIncreaser():
+     if osname == 'macos':
+         return IncreasedNumberOfFileDescriptors(nofiles=10000)
+ 
+-    assert osname in ('linux', 'win32')
++    assert osname in ('linux', 'freebsd', 'win32')
+     # We don't have support for MacOS yet.
+     return NooptContextManager()
+ 
