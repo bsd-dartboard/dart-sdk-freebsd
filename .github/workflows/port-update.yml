@@ -98,7 +98,9 @@ jobs:
           [ -z "$missing" ] || pkg install -y $missing
           # Fetch through the port itself: this checks MASTER_SITES and distinfo.
           make -C "$P/lang/dart" BATCH=yes fetch checksum
-          sh tools/to-makepatch.sh "$P/lang/dart" "patches/$TAG" "$HOME/makepatch" | tail -20
+          sh tools/to-makepatch.sh "$P/lang/dart" "patches/$TAG" "$HOME/makepatch" > makepatch.log 2>&1 ||
+              { tail -40 makepatch.log; exit 1; }
+          tail -20 makepatch.log
           rm -rf lang/dart/files && cp -R "$HOME/makepatch/files" lang/dart/files
           rm -rf "$P/lang/dart" && cp -R lang/dart "$P/lang/dart"
           ls lang/dart/files | wc -l
@@ -144,7 +146,7 @@ jobs:
         if: always()
         run: |
           rsync -a -e ssh "freebsd:$GITHUB_WORKSPACE/lang/dart/files/" lang/dart/files/ || true
-          for f in port-build.log port-result.txt portlint.txt; do
+          for f in makepatch.log port-build.log port-result.txt portlint.txt; do
             scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
           done
 
@@ -237,4 +239,5 @@ jobs:
             port-build.log
             port-result.txt
             portlint.txt
+            makepatch.log
           if-no-files-found: ignore

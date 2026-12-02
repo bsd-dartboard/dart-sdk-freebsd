@@ -44,8 +44,9 @@ grep -h '^+++ b/' "$SERIES"/patch-* | sed 's|^+++ b/||' | sort -u > "$W/touched"
 grep -B1 -h '^+++ b/' "$SERIES"/patch-* | grep -A1 '^--- /dev/null' |
     sed -n 's|^+++ b/||p' | sort -u > "$W/new"
 find "$WA" -name '*.orig' -delete
+# DISTFILES entries may carry a MASTER_SITES group (":src").
 SRCDIST=$DISTDIR/dart/$(make -C "$W/a/lang/dart" -V DISTFILES | tr ' ' '\n' |
-    grep -- '-src\.tar\.xz$')
+    sed 's/:[^/:]*$//' | grep -- '-src\.tar\.xz$')
 comm -23 "$W/touched" "$W/new" | sed "s|^|$TOP/|" > "$W/members"
 mkdir "$W/pristine"
 tar -xf "$SRCDIST" -C "$W/pristine" -T "$W/members"
