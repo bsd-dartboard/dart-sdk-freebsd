@@ -1,8 +1,8 @@
 # Daily: if Dart has tagged a stable release this repository has no release
 # for yet, start release.yml for it (or for the next step of the bootstrap
 # chain leading to it; see tools/release-plan.py). A tag whose release run
-# already ran, successfully or not, isn't started again: rerun release.yml
-# by hand after fixing what failed.
+# already ran isn't started again: if that run failed, this check fails
+# every day until release.yml is rerun by hand after fixing what failed.
 name: Release check
 
 on:
@@ -35,11 +35,19 @@ jobs:
           FINAL: ${{ steps.next.outputs.final }}
         run: |
           set -eu
-          ran=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --limit 200 \
-              --json displayTitle --jq "[.[] | select(.displayTitle == \"Release $TARGET\")] | length")
-          if [ "$ran" -gt 0 ]; then
-            echo "Release $TARGET already ran; not starting it again." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --limit 200 \
+              --json displayTitle,status,conclusion \
+              --jq ".[] | select(.displayTitle == \"Release $TARGET\") | .status + \"/\" + .conclusion")
+          case "$runs" in
+          "") ;;
+          *queued*|*in_progress*|*waiting*|*pending*)
+            echo "Release $TARGET is running." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0 ;;
+          *)
+            # It failed (a successful run would have made the release):
+            # fail here too, so that it's noticed.
+            echo "::error::Release $TARGET already ran and failed; rerun release.yml by hand after fixing it."
+            exit 1 ;;
+          esac
           gh workflow run release.yml --repo "$GITHUB_REPOSITORY" -f tag="$TARGET" -f final="$FINAL"
           echo "Started the release build for $TARGET (leading to $FINAL)." | tee -a "$GITHUB_STEP_SUMMARY"

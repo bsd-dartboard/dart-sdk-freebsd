@@ -311,13 +311,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+        # gh uploads to a draft and then publishes it; a network error can
+        # fail the command after the release went live, or leave a draft
+        # behind. Check which happened before trying again.
         run: |
-          set -eu
+          set -u
           flags=""
           [ "$PRERELEASE" = true ] && flags="--prerelease"
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main \
-              --title "Dart SDK $TAG distfiles" --notes-file out/test-summary.md $flags \
-              out/dart-sdk-*.tar.xz out/SHA256SUMS out/test-summary.md
+          for attempt in 1 2 3; do
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main \
+                --title "Dart SDK $TAG distfiles" --notes-file out/test-summary.md $flags \
+                out/dart-sdk-*.tar.xz out/SHA256SUMS out/test-summary.md && exit 0
+            sleep 60
+            if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > /dev/null 2>&1; then
+              echo "The release is published."
+              exit 0
+            fi
+            for id in $(gh api "repos/$GITHUB_REPOSITORY/releases" \
+                --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id"); do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
+            done
+            echo "Attempt $attempt failed; retrying."
+          done
+          exit 1
 
       # A stable release: make the lang/dart update for it.
       - name: Start the port update
@@ -342,4 +358,5 @@ jobs:
             test.log
             timings.txt
             test-summary.md
+            out/test-summary.md
           if-no-files-found: ignore
