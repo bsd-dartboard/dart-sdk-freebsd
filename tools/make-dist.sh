@@ -174,6 +174,7 @@ EOF
 $TAR --exclude-vcs -X ../exclude-$VERSION \
     --transform "s,^sdk,${NAME}," \
     --sort=name --mtime="@$MTIME" --owner=0 --group=0 --numeric-owner \
+    --mode=go-w \
     --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
     -cf - sdk | xz -T0 -6 > "../${NAME}-src.tar.xz"
 cd ..
