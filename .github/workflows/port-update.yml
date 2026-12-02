@@ -99,6 +99,14 @@ jobs:
           rm -rf lang/dart/files && cp -R "$HOME/makepatch/files" lang/dart/files
           rm -rf "$P/lang/dart" && cp -R lang/dart "$P/lang/dart"
           ls lang/dart/files | wc -l
+          # The build below goes through ccache with the SDK's own use_ccache
+          # (gn calls clang by its full path, so WITH_CCACHE_BUILD's wrappers
+          # don't apply). Only in the ports tree's copy: the pull request
+          # keeps the port as it ships.
+          awk '/^\.include <bsd\.port\.options\.mk>/ { print "GN_ARGS+=\tuse_ccache=true" } { print }' \
+              "$P/lang/dart/Makefile" > "$P/lang/dart/Makefile.new"
+          mv "$P/lang/dart/Makefile.new" "$P/lang/dart/Makefile"
+          make -C "$P/lang/dart" -V GN_ARGS | tr ' ' '\n' | grep -x 'use_ccache=true'
 
       - name: Build the port (stage, check-plist, package)
         id: port
@@ -108,7 +116,7 @@ jobs:
           set -eu
           P=$HOME/ports
           export PORTSDIR=$P DISTDIR=$HOME/distfiles
-          export WITH_CCACHE_BUILD=yes CCACHE_DIR=$PWD/ccache CCACHE_MAXSIZE=6G
+          export CCACHE_DIR=$PWD/ccache CCACHE_BASEDIR=$P/lang/dart/work CCACHE_MAXSIZE=6G
           mkdir -p "$CCACHE_DIR"
           t0=$(date +%s)
           make -C "$P/lang/dart" BATCH=yes stage check-plist package > port-build.log 2>&1 &
