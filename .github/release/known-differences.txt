@@ -18,9 +18,11 @@ vm/dart/align_loops_verify_alignment_test pkg/vm/tool scripts reject the amd64 h
 vm/dart/analyze_snapshot_binary_test pkg/vm/tool scripts reject the amd64 host name (test tooling only)
 vm/dart/regress_45898_test pkg/vm/tool scripts reject the amd64 host name (test tooling only)
 standalone/check_for_aot_snapshot_jit_test pkg/vm/tool scripts reject the amd64 host name (test tooling only)
+vm/dart/isolates/regress_54528_test pkg/vm/tool/gen_kernel rejects the amd64 host name (test tooling only; the test reports it as a func.aot mismatch)
 
 # Timing on the 4-CPU CI VM (they pass on a faster FreeBSD machine).
 standalone/io/file_system_watcher_test FreeBSD kernel inotify race when a watch starts during writes; timing on the CI VM
 standalone/io/socket_many_connections_test 200 simultaneous connections against FreeBSD's default listen queue of 128; timing on the CI VM
 ffi/many_listener_callbacks_test Slow-path variant times out on the CI VM
 standalone/io/regress_b_524683625_test 1,000 iterations with sleeps; times out on the CI VM
+vm/dart/isolates/shared_fail_without_flag_test The test checks the child's stderr before reading it to the end; the slow CI VM can lose that race (the VM prints the message: checked on FreeBSD, 60+ runs)
