@@ -67,6 +67,9 @@ jobs:
           sync: rsync
           copyback: false
           mem: 13312
+          # Environment variables the VM steps use (only those listed here
+          # are passed into the VM).
+          envs: TAG
           cache-after-prepare: true
           cache-after-prepare-key-suffix: pkgs-2026-12
           # The port's build dependencies, git for the ports tree, portlint,
@@ -178,7 +181,12 @@ jobs:
           set -eu
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -q -B "$BRANCH"
+          # Branch off the current main: a branch from an older main would
+          # carry older workflow files, which this token may not push.
+          git stash push -q -u -- lang/dart "patches/$TAG"
+          git fetch -q origin main
+          git checkout -q -B "$BRANCH" FETCH_HEAD
+          git stash pop -q
           git add -A lang/dart "patches/$TAG"
           git commit -q -m "lang/dart: Update to $TAG"
           git push -q -f origin "$BRANCH"

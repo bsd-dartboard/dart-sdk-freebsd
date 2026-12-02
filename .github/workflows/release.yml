@@ -121,6 +121,9 @@ jobs:
           sync: rsync
           copyback: false
           mem: 13312
+          # Environment variables the VM steps use (only those listed here
+          # are passed into the VM).
+          envs: TAG SUITES
           cache-after-prepare: true
           cache-after-prepare-key-suffix: pkgs-2026-12
           # Several standalone/io tests run bash scripts.
