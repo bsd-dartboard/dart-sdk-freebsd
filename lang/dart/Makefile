@@ -1,9 +1,10 @@
 PORTNAME=	dart
-DISTVERSION=	3.14.1
+DISTVERSION=	3.14.2
 CATEGORIES=	lang
-MASTER_SITES=	https://github.com/pattems/dart-sdk-freebsd/releases/download/${DISTVERSION}/
-DISTFILES=	dart-sdk-${DISTVERSION}-src${EXTRACT_SUFX} \
-		dart-sdk-${BOOTSTRAP_VERSION}-bootstrap-freebsd15-${ARCH}${EXTRACT_SUFX}
+MASTER_SITES=	https://github.com/bsd-dartboard/dart-sdk-freebsd/releases/download/${DISTVERSION}/:src \
+		https://github.com/bsd-dartboard/dart-sdk-freebsd/releases/download/${BOOTSTRAP_VERSION}/:bootstrap
+DISTFILES=	dart-sdk-${DISTVERSION}-src${EXTRACT_SUFX}:src \
+		dart-sdk-${BOOTSTRAP_VERSION}-bootstrap-freebsd15-${ARCH}${EXTRACT_SUFX}:bootstrap
 DIST_SUBDIR=	dart
 
 MAINTAINER=	patrick@crandol.com
@@ -34,8 +35,10 @@ BINARY_ALIAS=	git=false python3=${PYTHON_CMD}
 # The source distfile is a gclient checkout of the release tag without the
 # prebuilt Linux toolchains. The bootstrap is a FreeBSD build of the Dart
 # SDK, used to run the Dart parts of the build. Both are made with the tools
-# in https://github.com/pattems/dart-sdk-freebsd: tools/make-dist.sh for
+# in https://github.com/bsd-dartboard/dart-sdk-freebsd: tools/make-dist.sh for
 # the source, and docs/bootstrap.md describes the bootstraps.
+# BOOTSTRAP_VERSION is an earlier release whose SDK can build this one (it is
+# at least the version DEPS pins), so patch releases reuse its bootstraps.
 BOOTSTRAP_VERSION=	3.14.1
 
 DART_ARCH=	${ARCH:S/aarch64/arm64/:S/amd64/x64/}
@@ -72,8 +75,8 @@ IGNORE=		requires FreeBSD 14.5 or later
 
 # Record the bootstrap for every architecture in distinfo.
 .if make(makesum)
-DISTFILES=	dart-sdk-${DISTVERSION}-src${EXTRACT_SUFX} \
-		${ONLY_FOR_ARCHS:@a@dart-sdk-${BOOTSTRAP_VERSION}-bootstrap-freebsd15-${a}${EXTRACT_SUFX}@}
+DISTFILES=	dart-sdk-${DISTVERSION}-src${EXTRACT_SUFX}:src \
+		${ONLY_FOR_ARCHS:@a@dart-sdk-${BOOTSTRAP_VERSION}-bootstrap-freebsd15-${a}${EXTRACT_SUFX}:bootstrap@}
 .endif
 
 SDKDIR=		lib/dart
@@ -84,7 +87,7 @@ post-extract:
 	${MV} ${WRKDIR}/dart-sdk ${WRKSRC}/tools/sdks/dart-sdk
 
 # The patches are generated from a git series written to go upstream
-# (patches/ in https://github.com/pattems/dart-sdk-freebsd),
+# (patches/ in https://github.com/bsd-dartboard/dart-sdk-freebsd),
 # whose commit messages explain them. Files the series adds are in
 # ${FILESDIR}.
 post-patch:
