@@ -1,10 +1,9 @@
 # Turn a published release into a lang/dart update, tested with poudriere,
 # as a pull request.
 #
-# update:    tools/port-update.py writes Makefile, distinfo, pkg-plist and
-#            patches/<version>; in a FreeBSD VM, lang/dart/files is
-#            regenerated from the patch set (tools/to-makepatch.sh) and
-#            portlint runs.
+# update:    tools/port-update.py writes Makefile, distinfo and pkg-plist;
+#            in a FreeBSD VM, lang/dart/files is regenerated from
+#            patches/ (tools/to-makepatch.sh) and portlint runs.
 # testport:  poudriere testport of the updated port in a 15.1 and a 14.5
 #            jail, in parallel, with the dependencies from FreeBSD's
 #            packages (-b latest) and the distfiles fetched through the
@@ -44,7 +43,6 @@ jobs:
     outputs:
       old_version: ${{ steps.update.outputs.old_version }}
       bootstrap_version: ${{ steps.update.outputs.bootstrap_version }}
-      patches_from: ${{ steps.update.outputs.patches_from }}
     steps:
       - uses: actions/checkout@v7
 
@@ -106,7 +104,7 @@ jobs:
           mkdir -p "$HOME/distfiles"
           export PORTSDIR=$P DISTDIR=$HOME/distfiles
           make -C "$P/lang/dart" BATCH=yes fetch checksum
-          sh tools/to-makepatch.sh "$P/lang/dart" "patches/$TAG" "$HOME/makepatch" > makepatch.log 2>&1 ||
+          sh tools/to-makepatch.sh "$P/lang/dart" patches "$HOME/makepatch" > makepatch.log 2>&1 ||
               { tail -40 makepatch.log; exit 1; }
           tail -20 makepatch.log
           rm -rf lang/dart/files && cp -R "$HOME/makepatch/files" lang/dart/files
@@ -135,16 +133,7 @@ jobs:
             echo
             echo "Changes: https://github.com/dart-lang/sdk/blob/$TAG/CHANGELOG.md"
             echo
-            # Relative to what the ports tree has, which can be older than
-            # this repository's previous version (an update not committed yet).
-            if [ "$patches_from" = "patches/$TAG" ]; then
-              echo "- Rebase the patches onto $TAG"
-            elif [ "${patches_from#patches/}" = "$tree_version" ]; then
-              echo "- The patches are unchanged from $tree_version; files/ is"
-              echo "  regenerated against $TAG"
-            else
-              echo "- Update the patches for $TAG"
-            fi
+            echo "- Update the patches for $TAG"
             if [ "$bootstrap_version" = "$tree_bootstrap" ]; then
               echo "- Keep the $bootstrap_version bootstraps, which build $TAG"
             else
@@ -191,7 +180,6 @@ jobs:
           name: port
           path: |
             lang/dart/
-            patches/${{ inputs.tag }}/
             makepatch.log
             portlint.txt
             dependents.txt
@@ -319,7 +307,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           OLD: ${{ needs.update.outputs.old_version }}
           BOOT: ${{ needs.update.outputs.bootstrap_version }}
-          PATCHES_FROM: ${{ needs.update.outputs.patches_from }}
           TESTPORT: ${{ needs.testport.result }}
         run: |
           set -eu
@@ -329,19 +316,14 @@ jobs:
           git fetch -q origin main
           git checkout -q -B "$BRANCH" FETCH_HEAD
           rm -rf lang/dart && cp -R results/port/lang/dart lang/dart
-          if [ -d "results/port/patches/$TAG" ]; then
-            rm -rf "patches/$TAG" && cp -R "results/port/patches/$TAG" "patches/$TAG"
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A lang/dart patches
+          git add -A lang/dart
           git commit -q -m "lang/dart: Update to $TAG"
           git push -q -f origin "$BRANCH"
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           rel_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
           [ "$TESTPORT" = success ] && check="passed on 15.1 and 14.5" || check="**FAILED** (see the results below and the run)"
-          [ "$PATCHES_FROM" = "patches/$TAG" ] && patches="patches/$TAG" ||
-              patches="patches/$TAG, a copy of $PATCHES_FROM, which applies unchanged"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p test-summary.md -O test-summary.md || :
           # The ports patch goes on the release, next to the distfiles.
           . results/port/port-info.env
@@ -357,7 +339,7 @@ jobs:
           {
             echo "Port update from $OLD to $TAG, made by [port-update.yml]($run_url) from the [$TAG release]($rel_url)."
             echo
-            echo "- Patch set: $patches; \`files/\` regenerated with \`tools/to-makepatch.sh\`."
+            echo "- \`files/\` regenerated from \`patches/\` with \`tools/to-makepatch.sh\`."
             echo "- Bootstrap: $BOOT."
             echo "- \`poudriere testport -b latest\`: $check"
             echo

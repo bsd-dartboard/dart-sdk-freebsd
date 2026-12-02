@@ -31,7 +31,7 @@ The very first bootstrap came from Linux, and so did the first source distfile, 
 
 The port applies its changes from [`lang/dart/files/`](lang/dart/files/): ordinary `make makepatch` patches, one per patched source file.
 
-The same changes are also in [`patches/`](patches/), one directory per version, as a `git format-patch` series: one change per commit, with a commit message explaining each one. That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
+The same changes are also in [`patches/`](patches/), for the port's current version, as a `git format-patch` series: one change per commit, with a commit message explaining each one (older versions are in the git history). That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
 
 The port builds FreeBSD as a variant of Linux, which the Dart VM already does (`__FreeBSD__` maps to `DART_HOST_OS_LINUX`). The FreeBSD-specific changes are guarded so they don't affect other platforms. A reworked version that makes FreeBSD a platform of its own, proposed to the Dart project, is on the branches of [bsd-dartboard/dart-sdk](https://github.com/bsd-dartboard/dart-sdk/branches).
 

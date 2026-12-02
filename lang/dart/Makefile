@@ -84,7 +84,7 @@ post-extract:
 	${MV} ${WRKDIR}/dart-sdk ${WRKSRC}/tools/sdks/dart-sdk
 
 # The patches are generated from a git series written to go upstream
-# (patches/${DISTVERSION} in https://github.com/pattems/dart-sdk-freebsd),
+# (patches/ in https://github.com/pattems/dart-sdk-freebsd),
 # whose commit messages explain them. Files the series adds are in
 # ${FILESDIR}.
 post-patch:

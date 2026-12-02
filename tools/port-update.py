@@ -9,9 +9,7 @@ Run from the repository root. Changes, in place:
   :bootstrap groups this needs, once.
 - lang/dart/distinfo: from the releases' asset digests and sizes.
 - lang/dart/pkg-plist: from the file list of <version>'s amd64 SDK.
-- patches/<version>: a copy of the patch set the release was built with,
-  when there is no patches/<version> yet.
-lang/dart/files is not touched: regenerate it from patches/<version> with
+lang/dart/files is not touched: regenerate it from patches/ with
 tools/to-makepatch.sh on FreeBSD.
 
 BOOTSTRAP_VERSION stays where it is as long as that SDK can build
@@ -158,18 +156,7 @@ def main(version):
     write(mk_path, mk)
     write_distinfo(version, boot, archs)
     write_plist(version)
-    patches = plan.patches_for(version)
-    if not patches:
-        raise SystemExit(f'no patch set for {version}')
-    target = os.path.join(ROOT, 'patches', version)
-    if patches != f'patches/{version}':
-        os.makedirs(target)
-        src = os.path.join(ROOT, patches)
-        for n in sorted(os.listdir(src)):
-            if n.endswith('.patch'):
-                open(os.path.join(target, n), 'wb').write(open(os.path.join(src, n), 'rb').read())
-    plan.emit({'old_version': old_version, 'version': version, 'bootstrap_version': boot,
-               'patches_from': patches})
+    plan.emit({'old_version': old_version, 'version': version, 'bootstrap_version': boot})
 
 
 if __name__ == '__main__':

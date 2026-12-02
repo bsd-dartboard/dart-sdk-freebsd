@@ -6,7 +6,9 @@
 # Linux bots for the same commit (tools/compare-results.py).
 #
 # Started by release-check.yml when Dart tags a new stable release, or by
-# hand. tools/release-plan.py picks the host SDK and the patch set.
+# hand. tools/release-plan.py picks the host SDK. The patch set is patches/,
+# or for an older tag (a bootstrap chain), the newest version of patches/ in
+# the git history that applies.
 name: Release
 
 run-name: Release ${{ inputs.tag }}
@@ -53,17 +55,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: port
+          # The history: older versions of patches/.
+          fetch-depth: 0
 
       - name: Plan
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 -I port/tools/release-plan.py resolve "$TAG"
-          grep -q '^patches=.' "$GITHUB_OUTPUT" || {
-            echo "::error::No patch set for $TAG under patches/: add patches/$TAG (or one for its X.Y line) first."
-            exit 1
-          }
+        run: python3 -I port/tools/release-plan.py resolve "$TAG"
 
       - name: Make the source distfile
         timeout-minutes: 60
@@ -79,25 +78,48 @@ jobs:
 
       - name: Unpack, apply the patch set, install the host SDK
         env:
-          PATCHES: ${{ steps.plan.outputs.patches }}
           HOST_URL: ${{ steps.plan.outputs.host_url }}
           HOST_SHA256: ${{ steps.plan.outputs.host_sha256 }}
         run: |
           set -eu
           tar -xJf "$DIST/dart-sdk-$TAG-src.tar.xz"
           mv "dart-sdk-$TAG" sdk
-          echo "patch set: $PATCHES"
-          for p in port/$PATCHES/*.patch; do
-            if ! git -C sdk apply -p1 --whitespace=nowarn "$GITHUB_WORKSPACE/$p"; then
-              {
-                echo "## Dart $TAG: the patch set doesn't apply"
-                echo
-                echo "\`$p\` (from \`$PATCHES\`) fails. Rebase the series onto $TAG and add it as \`patches/$TAG\`."
-              } >> "$GITHUB_STEP_SUMMARY"
-              exit 1
+          # patches/ as of each commit that changed it, newest first; the
+          # first one that applies in full is the patch set. A failed
+          # attempt is undone before the next.
+          applied=""
+          for c in $(git -C port log --format=%h -- patches | head -20); do
+            rm -rf "$RUNNER_TEMP/patches" && mkdir "$RUNNER_TEMP/patches"
+            # (Commits that removed patches/ have nothing to archive.)
+            git -C port archive "$c" patches 2>/dev/null | tar -x -C "$RUNNER_TEMP/patches" 2>/dev/null || continue
+            ls "$RUNNER_TEMP"/patches/patches/*.patch > /dev/null 2>&1 || continue
+            done_=""
+            ok=true
+            for p in "$RUNNER_TEMP"/patches/patches/*.patch; do
+              if git -C sdk apply -p1 --whitespace=nowarn "$p"; then
+                done_="$p $done_"
+              else
+                ok=false
+                break
+              fi
+            done
+            if $ok; then
+              applied=$c
+              break
             fi
+            for p in $done_; do git -C sdk apply -R -p1 --whitespace=nowarn "$p"; done
+            echo "patches/ at $c doesn't apply to $TAG"
           done
-          echo "applied $(ls port/$PATCHES/*.patch | wc -l) patches"
+          if [ -z "$applied" ]; then
+            {
+              echo "## Dart $TAG: the patch set doesn't apply"
+              echo
+              echo "No version of \`patches/\` applies to $TAG. Rebase the series onto $TAG and commit it to \`patches/\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "applied $(ls "$RUNNER_TEMP"/patches/patches/*.patch | wc -l) patches from patches/ at $applied"
+          echo "patches: $applied" >> "$RUNNER_TEMP/timings.txt"
           curl -fsSL --retry 3 -o "$RUNNER_TEMP/host.tar.xz" "$HOST_URL"
           [ -z "$HOST_SHA256" ] || echo "$HOST_SHA256  $RUNNER_TEMP/host.tar.xz" | sha256sum -c
           mkdir -p sdk/tools/sdks

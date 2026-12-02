@@ -4,7 +4,7 @@
 #
 #   to-makepatch.sh <portdir> <seriesdir> <outdir>
 #
-# <seriesdir> holds the git-format patches (patches/<version>/ in this
+# <seriesdir> holds the git-format patches (patches/ in this
 # repository, including the Perfetto and zlib patches). Set PORTSDIR and
 # DISTDIR if the defaults below don't match your system. The patches are
 # applied with -p1 to an extract of <portdir>, every touched file gets a

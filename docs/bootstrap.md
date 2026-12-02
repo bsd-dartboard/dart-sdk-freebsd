@@ -31,7 +31,7 @@ Each pinned SDK was itself built by an older one, so a new minor release can be 
 
 2. **Make each tag's source** with [`tools/make-dist.sh`](../tools/make-dist.sh). Pass the previous link in the chain as the host SDK (for the first tag, the current bootstrap); two `DEPS` hooks run it. The script fetches the git dependencies with `gclient` and downloads the few CIPD packages the source needs (DevTools and test data) over CIPD's HTTP API, since there's no FreeBSD `cipd` client.
 
-3. **Port the patches** to each tag (`git cherry-pick` of `patches/<version>/`, resolving any conflicts) and export them as one `-p1` patch per tag.
+3. **Port the patches** to each tag (`git cherry-pick` of `patches/`, resolving any conflicts) and export them as one `-p1` patch per tag.
 
 4. **Build each tag** with the previous link's SDK as the host, using [`tools/build-bootstrap.sh`](../tools/build-bootstrap.sh). It refuses to run while the Linux compatibility layer is loaded, so the result can't depend on Linux binaries.
 

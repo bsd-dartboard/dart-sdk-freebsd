@@ -12,9 +12,8 @@ now) and final= (the stable release it leads to), or nothing.
 
 "resolve" prints, for one tag: commit, version, prerelease (true/false),
 pin (the version DEPS pins), host_url and host_sha256 (the FreeBSD SDK to
-build with: the oldest one at least as new as the pin), and patches (the
-directory under patches/ whose series applies: patches/<tag> if it exists,
-otherwise the newest one for the same X.Y that isn't newer than the tag).
+build with: the oldest one at least as new as the pin). The patch set is
+patches/, or an older version of it from the git history (release.yml).
 
 Outputs go to $GITHUB_OUTPUT when set, and to stdout. Reads the
 repository's releases through the GitHub API ($GITHUB_REPOSITORY, with
@@ -145,17 +144,6 @@ def host_for(tag, available):
     return min(ok, key=vkey) if ok else None
 
 
-def patches_for(tag):
-    base = os.path.join(ROOT, 'patches')
-    if os.path.isdir(os.path.join(base, tag)):
-        return f'patches/{tag}'
-    m = VERSION_RE.match(tag)
-    same_line = [d for d in os.listdir(base)
-                 if VERSION_RE.match(d) and d.split('.')[:2] == [m.group(1), m.group(2)]
-                 and vkey(d) <= vkey(tag)]
-    return f'patches/{max(same_line, key=vkey)}' if same_line else ''
-
-
 def emit(pairs):
     out = os.environ.get('GITHUB_OUTPUT')
     for k, v in pairs.items():
@@ -197,8 +185,7 @@ def cmd_resolve(tag):
     url, sha = available[h]
     emit({'tag': tag, 'commit': tags[tag], 'version': tag,
           'prerelease': 'false' if is_stable(tag) else 'true',
-          'pin': pin(tag), 'host_version': h, 'host_url': url, 'host_sha256': sha,
-          'patches': patches_for(tag)})
+          'pin': pin(tag), 'host_version': h, 'host_url': url, 'host_sha256': sha})
 
 
 if __name__ == '__main__':
