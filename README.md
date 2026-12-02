@@ -33,7 +33,7 @@ The port applies its changes from [`lang/dart/files/`](lang/dart/files/): ordina
 
 The same changes are also in [`patches/3.14.1/`](patches/3.14.1/) as a `git format-patch` series (and in [`patches/3.13.5/`](patches/3.13.5/) for the previous version), one change per commit, with a commit message explaining each one. That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
 
-FreeBSD is built as a variant of Linux, which the Dart VM already does (`__FreeBSD__` maps to `DART_HOST_OS_LINUX`). The FreeBSD-specific changes are guarded so they don't affect other platforms. The series is written to be sent to the Dart project; versions rebased onto Dart's current `main` are on [`pattems/dart-sdk`](https://github.com/pattems/dart-sdk/branches).
+FreeBSD is built as a variant of Linux, which the Dart VM already does (`__FreeBSD__` maps to `DART_HOST_OS_LINUX`). The FreeBSD-specific changes are guarded so they don't affect other platforms. The series is written to be sent to the Dart project; versions rebased onto Dart's current `main` are on [`pattems/dart-sdk`](https://github.com/bsd-dartboard/dart-sdk/branches).
 
 ## Tests
 
