@@ -9,7 +9,7 @@ A FreeBSD port of the [Dart SDK](https://dart.dev/), `lang/dart`. It builds the 
 Use `lang/dart` from this repository as a ports overlay. With poudriere:
 
 ```sh
-git clone https://github.com/pattems/dart-sdk-freebsd.git /usr/local/dart-sdk-freebsd
+git clone https://github.com/bsd-dartboard/dart-sdk-freebsd.git /usr/local/dart-sdk-freebsd
 poudriere ports -c -p dart -m null -M /usr/local/dart-sdk-freebsd
 poudriere bulk -j <jail> -O dart lang/dart
 ```
@@ -20,7 +20,7 @@ The SDK installs to `/usr/local/lib/dart`, with `dart` and `dartaotruntime` link
 
 ## What the port downloads
 
-The port needs two files: the Dart SDK's source, and an already-built Dart SDK to run the Dart parts of the build (like the bootstrap compiler `lang/go` and `lang/rust` use). Dart publishes neither a source tarball nor FreeBSD binaries, so both come from this repository's [releases](https://github.com/pattems/dart-sdk-freebsd/releases):
+The port needs two files: the Dart SDK's source, and an already-built Dart SDK to run the Dart parts of the build (like the bootstrap compiler `lang/go` and `lang/rust` use). Dart publishes neither a source tarball nor FreeBSD binaries, so both come from this repository's [releases](https://github.com/bsd-dartboard/dart-sdk-freebsd/releases):
 
 - **`dart-sdk-<version>-src.tar.xz`, the source:** the Dart SDK at the release tag, with the dependencies from its `DEPS` file, made on FreeBSD by [`tools/make-dist.sh`](tools/make-dist.sh). The script pins its tools, so with the same GNU tar and xz versions it reproduces the published file byte for byte. The prebuilt Linux and macOS toolchains are left out; the port uses FreeBSD's clang, gn and ninja.
 - **`dart-sdk-<version>-bootstrap-freebsd15-<arch>.tar.xz`, the bootstrap:** a compiled Dart SDK for FreeBSD, one per architecture (`amd64`, `aarch64`). The build runs it but doesn't install it. Each new one is built on FreeBSD by the previous one; [`docs/bootstrap.md`](docs/bootstrap.md) explains how.
