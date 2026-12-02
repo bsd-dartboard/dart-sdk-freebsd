@@ -239,6 +239,9 @@ jobs:
           cd sdk
           J=$(sysctl -n hw.ncpu)
           ulimit -s 8192
+          # Test scripts before Dart 3.15 start with #!/bin/bash; FreeBSD's
+          # bash is /usr/local/bin/bash.
+          [ -e /bin/bash ] || ln -s /usr/local/bin/bash /bin/bash
           # use_flag_test_helper.dart looks for clang and the LLVM tools in
           # //buildtools; use the base system's.
           mkdir -p buildtools/linux-x64/clang/bin
