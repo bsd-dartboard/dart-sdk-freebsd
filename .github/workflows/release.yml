@@ -313,6 +313,13 @@ jobs:
               --title "Dart SDK $TAG distfiles" --notes-file out/test-summary.md $flags \
               out/dart-sdk-*.tar.xz out/SHA256SUMS out/test-summary.md
 
+      # A stable release: make the lang/dart update for it.
+      - name: Start the port update
+        if: ${{ inputs.publish && steps.plan.outputs.prerelease == 'false' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run port-update.yml --repo "$GITHUB_REPOSITORY" -f tag="$TAG"
+
       # A build in a bootstrap chain: ask release-check.yml for the next one.
       - name: Continue the bootstrap chain
         if: ${{ inputs.publish && inputs.final != '' && inputs.final != inputs.tag }}

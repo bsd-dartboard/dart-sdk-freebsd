@@ -1,0 +1,224 @@
+# Turn a published release into a lang/dart update, checked on FreeBSD, as a
+# pull request: tools/port-update.py writes Makefile, distinfo, pkg-plist and
+# patches/<version>; in a FreeBSD 15.1 VM, lang/dart/files is regenerated from
+# the patch set (tools/to-makepatch.sh) and the port is built in a ports tree
+# checkout: make fetch (from the real MASTER_SITES), stage, check-plist,
+# package, and portlint. The pull request carries the results and a draft
+# for the Bugzilla report.
+#
+# Started by release.yml after it publishes a stable release, or by hand.
+name: Port update
+
+run-name: Port update ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Version with a release here (e.g. 3.14.2)
+        required: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: port-update-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  BRANCH: update/${{ inputs.tag }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+
+      - uses: actions/checkout@v7
+
+      - name: Update lang/dart
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python3 -I tools/port-update.py "$TAG"
+          git status --short
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: port-x64-ccache-${{ github.run_id }}
+          restore-keys: port-x64-ccache-
+
+      - name: Start the FreeBSD VM
+        timeout-minutes: 30
+        uses: vmactions/freebsd-vm@v1.6.0
+        with:
+          release: "15.1-zfs"
+          usesh: true
+          sync: rsync
+          copyback: false
+          mem: 13312
+          cache-after-prepare: true
+          cache-after-prepare-key-suffix: pkgs-2026-12
+          # The port's build dependencies, git for the ports tree, portlint,
+          # and ccache for WITH_CCACHE_BUILD.
+          prepare: |
+            pkg install -y gn ninja python3 git ccache4 portlint
+          run: |
+            set -eu
+            freebsd-version -ku
+            # A ports tree to build lang/dart in: the current main, shallow.
+            git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
+            echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
+
+      - name: Regenerate lang/dart/files
+        timeout-minutes: 60
+        shell: freebsd {0}
+        run: |
+          set -eu
+          P=$HOME/ports
+          rm -rf "$P/lang/dart" && cp -R lang/dart "$P/lang/dart"
+          mkdir -p "$HOME/distfiles"
+          export PORTSDIR=$P DISTDIR=$HOME/distfiles
+          # Build dependencies the packages above don't cover (e.g. the
+          # ports tree's default Python, if that isn't python3's), as packages.
+          missing=$(make -C "$P/lang/dart" missing)
+          [ -z "$missing" ] || pkg install -y $missing
+          # Fetch through the port itself: this checks MASTER_SITES and distinfo.
+          make -C "$P/lang/dart" BATCH=yes fetch checksum
+          sh tools/to-makepatch.sh "$P/lang/dart" "patches/$TAG" "$HOME/makepatch" | tail -20
+          rm -rf lang/dart/files && cp -R "$HOME/makepatch/files" lang/dart/files
+          rm -rf "$P/lang/dart" && cp -R lang/dart "$P/lang/dart"
+          ls lang/dart/files | wc -l
+
+      - name: Build the port (stage, check-plist, package)
+        id: port
+        timeout-minutes: 240
+        shell: freebsd {0}
+        run: |
+          set -eu
+          P=$HOME/ports
+          export PORTSDIR=$P DISTDIR=$HOME/distfiles
+          export WITH_CCACHE_BUILD=yes CCACHE_DIR=$PWD/ccache CCACHE_MAXSIZE=6G
+          mkdir -p "$CCACHE_DIR"
+          t0=$(date +%s)
+          make -C "$P/lang/dart" BATCH=yes stage check-plist package > port-build.log 2>&1 &
+          pid=$!
+          n=0
+          while kill -0 $pid 2>/dev/null; do
+            sleep 15
+            n=$((n + 1))
+            if [ $((n % 20)) -eq 0 ] && kill -0 $pid 2>/dev/null; then
+              echo "$(date -u +%H:%M) $(grep -o '^\[[0-9]*/[0-9]*\]' port-build.log | tail -1) after $(( ($(date +%s) - t0) / 60 )) min"
+            fi
+          done
+          rc=0
+          wait $pid || rc=$?
+          echo "port build: exit $rc after $(( ($(date +%s) - t0) / 60 )) min" | tee port-result.txt
+          sed -n '/check-plist/,$p' port-build.log | grep -E '^(Error|>>|===>)' | tail -20 | tee -a port-result.txt
+          ls -l "$P/lang/dart/work/pkg/" 2>/dev/null | tee -a port-result.txt || true
+          portlint -AC "$P/lang/dart" 2>&1 | tee portlint.txt || true
+          [ $rc -eq 0 ]
+
+      - name: Fetch the results
+        if: always()
+        run: |
+          rsync -a -e ssh "freebsd:$GITHUB_WORKSPACE/lang/dart/files/" lang/dart/files/ || true
+          for f in port-build.log port-result.txt portlint.txt; do
+            scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
+          done
+
+      - name: Fetch the compiler cache
+        if: steps.port.outcome == 'success'
+        run: rsync -a --delete -e ssh "freebsd:$GITHUB_WORKSPACE/ccache/" ccache/
+
+      - name: Save the compiler cache
+        if: steps.port.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: port-x64-ccache-${{ github.run_id }}
+
+      - name: Drop older compiler caches
+        if: steps.port.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key port-x64-ccache- --limit 100 \
+              --json key --jq '.[].key' | grep -vx "port-x64-ccache-$GITHUB_RUN_ID" |
+            while read -r k; do gh cache delete "$k" --repo "$GITHUB_REPOSITORY"; done
+
+      # The pull request, also when the port check failed (marked as such).
+      - name: Open the pull request
+        if: always() && steps.update.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ steps.update.outputs.old_version }}
+          BOOT: ${{ steps.update.outputs.bootstrap_version }}
+          PATCHES_FROM: ${{ steps.update.outputs.patches_from }}
+          PORT_OUTCOME: ${{ steps.port.outcome }}
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -B "$BRANCH"
+          git add -A lang/dart "patches/$TAG"
+          git commit -q -m "lang/dart: Update to $TAG"
+          git push -q -f origin "$BRANCH"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          rel_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          [ "$PORT_OUTCOME" = success ] && check="passed" || check="**FAILED** (see the run)"
+          [ "$PATCHES_FROM" = "patches/$TAG" ] && patches="patches/$TAG" ||
+              patches="patches/$TAG, a copy of $PATCHES_FROM, which applies unchanged"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p test-summary.md -O test-summary.md || :
+          {
+            echo "Port update from $OLD to $TAG, made by [port-update.yml]($run_url) from the [$TAG release]($rel_url)."
+            echo
+            echo "- Patch set: $patches; \`files/\` regenerated with \`tools/to-makepatch.sh\`."
+            echo "- Bootstrap: $BOOT."
+            echo "- Port check on FreeBSD 15.1 amd64 (\`make fetch checksum stage check-plist package\`, \`portlint -AC\`): $check"
+            echo
+            echo '```'
+            cat port-result.txt portlint.txt 2>/dev/null || true
+            echo '```'
+            echo
+            echo "### Draft for Bugzilla"
+            echo
+            echo '```'
+            echo "lang/dart: Update to $TAG"
+            echo
+            echo "Update lang/dart from $OLD to $TAG."
+            echo "Release notes: https://github.com/dart-lang/sdk/blob/main/CHANGELOG.md"
+            echo
+            echo "Tested: make stage check-plist package and portlint on FreeBSD 15.1 amd64;"
+            echo "Dart's VM test suites on FreeBSD 15.1 amd64 compared with Dart's Linux bots:"
+            echo "$rel_url"
+            echo '```'
+            echo
+            if [ -f test-summary.md ]; then cat test-summary.md; fi
+          } > pr-body.md
+          if gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh pr edit "$BRANCH" --repo "$GITHUB_REPOSITORY" --body-file pr-body.md
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+                --title "lang/dart: Update to $TAG" --body-file pr-body.md
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: port-update-${{ inputs.tag }}
+          path: |
+            port-build.log
+            port-result.txt
+            portlint.txt
+          if-no-files-found: ignore
