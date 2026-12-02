@@ -66,10 +66,24 @@ jobs:
           sync: rsync
           copyback: false
           envs: TAG
+          # The same prepare script as the testport jobs (keep them identical),
+          # so all three restore one cached image.
           cache-after-prepare: true
           cache-after-prepare-key-suffix: pkgs-2026-12
           prepare: |
-            pkg install -y git portlint
+            pkg install -y poudriere git portlint
+            cat > /usr/local/etc/poudriere.conf <<'EOF'
+            ZPOOL=zroot
+            BASEFS=/usr/local/poudriere
+            FREEBSD_HOST=https://download.FreeBSD.org
+            RESOLV_CONF=/etc/resolv.conf
+            DISTFILES_CACHE=/usr/local/poudriere/distfiles
+            # Dart's build directory is larger than the VM's memory.
+            USE_TMPFS=no
+            ALLOW_MAKE_JOBS=yes
+            EOF
+            poudriere jail -c -j 151amd64 -v 15.1-RELEASE -a amd64 -m http
+            poudriere jail -c -j 145amd64 -v 14.5-RELEASE -a amd64 -m http
           run: |
             set -eu
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
@@ -214,11 +228,12 @@ jobs:
           envs: TAG JAIL
           # poudriere and both jails are baked into the cached VM image; the
           # jails' FreeBSD versions are part of this script, so changing
-          # them builds a new image.
+          # them builds a new image. The same prepare script as the update
+          # job (keep them identical), so all three restore one image.
           cache-after-prepare: true
           cache-after-prepare-key-suffix: pkgs-2026-12
           prepare: |
-            pkg install -y poudriere git
+            pkg install -y poudriere git portlint
             cat > /usr/local/etc/poudriere.conf <<'EOF'
             ZPOOL=zroot
             BASEFS=/usr/local/poudriere
@@ -229,11 +244,12 @@ jobs:
             USE_TMPFS=no
             ALLOW_MAKE_JOBS=yes
             EOF
-            mkdir -p /usr/local/poudriere/distfiles
             poudriere jail -c -j 151amd64 -v 15.1-RELEASE -a amd64 -m http
             poudriere jail -c -j 145amd64 -v 14.5-RELEASE -a amd64 -m http
           run: |
             set -eu
+            # After the jails: their dataset is mounted over /usr/local/poudriere.
+            mkdir -p /usr/local/poudriere/distfiles
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
             echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
             rm -rf "$HOME/ports/lang/dart" && cp -R lang/dart "$HOME/ports/lang/dart"
