@@ -1,0 +1,332 @@
+# Build the port's distfiles for one Dart release and publish them as a
+# release of this repository: the source (tools/make-dist.sh on the pristine
+# tag), and a FreeBSD amd64 SDK built from it with the port's patches and
+# GN arguments, which is the bootstrap the port downloads. The SDK is also
+# smoke-tested and runs Dart's VM test suites, compared with Dart's own
+# Linux bots for the same commit (tools/compare-results.py).
+#
+# Started by release-check.yml when Dart tags a new stable release, or by
+# hand. tools/release-plan.py picks the host SDK and the patch set.
+name: Release
+
+run-name: Release ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Dart version tag to build (e.g. 3.14.2)
+        required: true
+      final:
+        description: Stable release this build leads to (bootstrap chain); empty = this one
+        default: ""
+      publish:
+        description: Publish a release (off = keep the files as workflow artifacts)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  SUITES: vm standalone ffi lib corelib language
+  # Outside the workspace, so the VM sync doesn't copy the checkout over.
+  DIST: /home/runner/dist
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+              /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+
+      - uses: actions/checkout@v7
+        with:
+          path: port
+
+      - name: Plan
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -I port/tools/release-plan.py resolve "$TAG"
+          grep -q '^patches=.' "$GITHUB_OUTPUT" || {
+            echo "::error::No patch set for $TAG under patches/: add patches/$TAG (or one for its X.Y line) first."
+            exit 1
+          }
+
+      - name: Make the source distfile
+        timeout-minutes: 60
+        run: |
+          set -eu
+          mkdir -p "$DIST"
+          t0=$(date +%s)
+          sh port/tools/make-dist.sh "$TAG" cipd "$DIST"
+          echo "make-dist: $(( $(date +%s) - t0 ))s" >> "$RUNNER_TEMP/timings.txt"
+          # Free the checkout's space; the tarball is all that's needed now.
+          rm -rf "$DIST/checkout-$TAG" "$DIST/depot_tools"
+          ls -l "$DIST"
+
+      - name: Unpack, apply the patch set, install the host SDK
+        env:
+          PATCHES: ${{ steps.plan.outputs.patches }}
+          HOST_URL: ${{ steps.plan.outputs.host_url }}
+          HOST_SHA256: ${{ steps.plan.outputs.host_sha256 }}
+        run: |
+          set -eu
+          tar -xJf "$DIST/dart-sdk-$TAG-src.tar.xz"
+          mv "dart-sdk-$TAG" sdk
+          echo "patch set: $PATCHES"
+          for p in port/$PATCHES/*.patch; do
+            if ! git -C sdk apply -p1 --whitespace=nowarn "$GITHUB_WORKSPACE/$p"; then
+              {
+                echo "## Dart $TAG: the patch set doesn't apply"
+                echo
+                echo "\`$p\` (from \`$PATCHES\`) fails. Rebase the series onto $TAG and add it as \`patches/$TAG\`."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          done
+          echo "applied $(ls port/$PATCHES/*.patch | wc -l) patches"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/host.tar.xz" "$HOST_URL"
+          [ -z "$HOST_SHA256" ] || echo "$HOST_SHA256  $RUNNER_TEMP/host.tar.xz" | sha256sum -c
+          mkdir -p sdk/tools/sdks
+          tar -xJf "$RUNNER_TEMP/host.tar.xz" -C sdk/tools/sdks
+          rm "$RUNNER_TEMP/host.tar.xz"
+          du -sh sdk
+
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ccache
+          key: release-x64-ccache-${{ github.run_id }}
+          restore-keys: release-x64-ccache-
+
+      - name: Start the FreeBSD VM
+        timeout-minutes: 30
+        uses: vmactions/freebsd-vm@v1.6.0
+        with:
+          release: "15.1-zfs"
+          usesh: true
+          sync: rsync
+          copyback: false
+          mem: 13312
+          cache-after-prepare: true
+          cache-after-prepare-key-suffix: pkgs-2026-12
+          # Several standalone/io tests run bash scripts.
+          prepare: |
+            pkg install -y gn ninja python3 git bash ccache4
+          run: |
+            set -eu
+            # /dev/fd/N for every descriptor, as on a usual FreeBSD system.
+            mount | grep -q 'fdescfs on /dev/fd ' || mount -t fdescfs fdesc /dev/fd
+            echo "cpus: $(sysctl -n hw.ncpu), memory: $(sysctl -n hw.physmem)"
+            freebsd-version -ku
+            ccache --version | head -1
+
+      # The port's GN arguments (lang/dart/Makefile), plus the compiler cache.
+      - name: Build the SDK
+        id: build
+        timeout-minutes: 210
+        shell: freebsd {0}
+        run: |
+          set -eu
+          export CCACHE_DIR=$PWD/ccache CCACHE_BASEDIR=$PWD CCACHE_MAXSIZE=6G
+          mkdir -p "$CCACHE_DIR"
+          ccache -z > /dev/null
+          cd sdk
+          echo "host: $(tools/sdks/dart-sdk/bin/dart --version 2>&1)"
+          mkdir -p out/ReleaseX64
+          cat > out/ReleaseX64/args.gn <<'EOF'
+          target_os = "freebsd"
+          host_cpu = "x64"
+          target_cpu = "x64"
+          dart_target_arch = "x64"
+          dart_use_compressed_pointers = false
+          dart_use_crashpad = false
+          dart_snapshot_kind = "app-jit"
+          is_debug = false
+          is_release = true
+          is_product = false
+          dart_debug = false
+          dart_runtime_mode = "develop"
+          is_clang = true
+          use_rbe = false
+          verify_sdk_hash = false
+          dart_version_git_info = false
+          dart_support_perfetto = true
+          use_ccache = true
+          EOF
+          t0=$(date +%s)
+          gn gen out/ReleaseX64
+          ninja -C out/ReleaseX64 create_sdk runtime run_vm_tests > ../build.log 2>&1 &
+          pid=$!
+          n=0
+          while kill -0 $pid 2>/dev/null; do
+            sleep 15
+            n=$((n + 1))
+            if [ $((n % 20)) -eq 0 ] && kill -0 $pid 2>/dev/null; then
+              step=$(tail -n 200 ../build.log | grep -o '^\[[0-9]*/[0-9]*\]' | tail -1)
+              echo "$(date -u +%H:%M) ninja ${step:-starting} after $(( ($(date +%s) - t0) / 60 )) min"
+            fi
+          done
+          wait $pid || { tail -50 ../build.log; exit 1; }
+          echo "build: $(( $(date +%s) - t0 ))s" | tee -a ../timings.txt
+          ccache --print-stats | awk -F'\t' '
+              $1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { hit += $2 }
+              $1 == "cache_miss" { miss = $2 }
+              END { printf "ccache: %d hits, %d misses\n", hit, miss }' | tee -a ../timings.txt
+
+      - name: Fetch the compiler cache
+        if: steps.build.outcome == 'success'
+        run: rsync -a --delete -e ssh "freebsd:$GITHUB_WORKSPACE/ccache/" ccache/
+
+      - name: Save the compiler cache
+        if: steps.build.outcome == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ccache
+          key: release-x64-ccache-${{ github.run_id }}
+
+      # Keep only the newest compiler cache: each is a few GB, and a
+      # repository's caches share 10 GB with the prepared VM image.
+      - name: Drop older compiler caches
+        if: steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh cache list --repo "$GITHUB_REPOSITORY" --key release-x64-ccache- --limit 100 \
+              --json key --jq '.[].key' | grep -vx "release-x64-ccache-$GITHUB_RUN_ID" |
+            while read -r k; do gh cache delete "$k" --repo "$GITHUB_REPOSITORY"; done
+
+      # The bootstrap distfile, as tools/build-bootstrap.sh makes it: the
+      # SDK without its *.sym files, top directory dart-sdk/.
+      - name: Smoke test and package the SDK
+        timeout-minutes: 30
+        shell: freebsd {0}
+        run: |
+          set -eu
+          D=$PWD/sdk/out/ReleaseX64/dart-sdk/bin/dart
+          $D --version
+          mkdir -p smoke
+          echo 'void main() => print("hello from FreeBSD");' > smoke/hello.dart
+          $D run smoke/hello.dart
+          $D compile exe smoke/hello.dart -o smoke/hello
+          smoke/hello
+          cd sdk/out/ReleaseX64
+          tar --exclude '*.sym' -cf - dart-sdk | xz -T0 -6 \
+              > "$GITHUB_WORKSPACE/dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz"
+          ls -l "$GITHUB_WORKSPACE/dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz"
+
+      - name: Run the tests
+        timeout-minutes: 150
+        shell: freebsd {0}
+        run: |
+          set -eu
+          cd sdk
+          J=$(sysctl -n hw.ncpu)
+          ulimit -s 8192
+          # use_flag_test_helper.dart looks for clang and the LLVM tools in
+          # //buildtools; use the base system's.
+          mkdir -p buildtools/linux-x64/clang/bin
+          for t in clang clang++ ld.lld llvm-ar llvm-nm llvm-objcopy \
+              llvm-objdump llvm-readelf llvm-strip; do
+            ln -sfn /usr/bin/$t buildtools/linux-x64/clang/bin/$t
+          done
+          t0=$(date +%s)
+          python3 tools/test.py -m release -a x64 -r vm -c dartk --no-build \
+              -p line -j "$J" $SUITES > ../test.log 2>&1 &
+          pid=$!
+          n=0
+          while kill -0 $pid 2>/dev/null; do
+            sleep 15
+            n=$((n + 1))
+            if [ $((n % 8)) -eq 0 ] && kill -0 $pid 2>/dev/null; then
+              echo "$(date -u +%H:%M) tests: $(grep -c '^Done ' ../test.log || true) done, $(grep -c '^Done.*: fail' ../test.log || true) failed"
+            fi
+          done
+          wait $pid || true
+          echo "tests: $(( $(date +%s) - t0 ))s" | tee -a ../timings.txt
+          grep '^===' ../test.log || tail -20 ../test.log
+
+      - name: Fetch the results
+        if: always()
+        run: |
+          for f in build.log test.log timings.txt "dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz"; do
+            scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
+          done
+          cat "$RUNNER_TEMP/timings.txt" >> timings.txt 2>/dev/null || true
+
+      - name: Compare with Dart's bots
+        if: always()
+        env:
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          [ -f test.log ] || { echo "No test results." >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          bot=$(python3 -I port/tools/compare-results.py find-build "$COMMIT")
+          echo "bot build: ${bot:-none}"
+          python3 -I port/tools/compare-results.py summary test.log ${bot:-- -} "$TAG" test-summary.md
+          {
+            cat test-summary.md
+            echo
+            echo '```'
+            sort -u timings.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the files
+        id: files
+        run: |
+          set -eu
+          mkdir -p out
+          mv "$DIST/dart-sdk-$TAG-src.tar.xz" "dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz" test-summary.md out/
+          (cd out && sha256sum dart-sdk-*.tar.xz > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Keep the files as workflow artifacts
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ inputs.tag }}
+          path: out/
+          retention-days: 14
+
+      - name: Publish the release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+        run: |
+          set -eu
+          flags=""
+          [ "$PRERELEASE" = true ] && flags="--prerelease"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main \
+              --title "Dart SDK $TAG distfiles" --notes-file out/test-summary.md $flags \
+              out/dart-sdk-*.tar.xz out/SHA256SUMS out/test-summary.md
+
+      # A build in a bootstrap chain: ask release-check.yml for the next one.
+      - name: Continue the bootstrap chain
+        if: ${{ inputs.publish && inputs.final != '' && inputs.final != inputs.tag }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-check.yml --repo "$GITHUB_REPOSITORY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: release-logs-${{ inputs.tag }}
+          path: |
+            build.log
+            test.log
+            timings.txt
+            test-summary.md
+          if-no-files-found: ignore

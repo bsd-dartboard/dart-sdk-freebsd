@@ -1,0 +1,18 @@
+# Tests that fail on FreeBSD but not on Dart's Linux bots, for known reasons.
+# One per line: <test name or prefix> <reason>. tools/compare-results.py puts
+# the reason in each release's test summary; failures not listed here are
+# marked "unexplained".
+
+# Platform differences.
+standalone/io/unix_socket_test Uses Linux's abstract socket namespace (`@name`)
+standalone/io/regress_21987_test The test itself reads `/proc/self/exe`
+vm/dart/exported_symbols_test Expects libc++ linked statically; FreeBSD links the system libc++ dynamically
+vm/dart/thread_priority_linux_test Checks Linux nice values
+standalone/io/raw_datagram_socket_test Sends 64 KB UDP datagrams; FreeBSD's default limit is 9,216 bytes
+vm/dart/job_limit_ Uses Linux cgroups
+
+# Timing on the 4-CPU CI VM (they pass on a faster FreeBSD machine).
+standalone/io/file_system_watcher_test FreeBSD kernel inotify race when a watch starts during writes; timing on the CI VM
+standalone/io/socket_many_connections_test 200 simultaneous connections against FreeBSD's default listen queue of 128; timing on the CI VM
+ffi/many_listener_callbacks_test Slow-path variant times out on the CI VM
+standalone/io/regress_b_524683625_test 1,000 iterations with sleeps; times out on the CI VM
