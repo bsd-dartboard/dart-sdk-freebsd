@@ -2,7 +2,7 @@
 
 A FreeBSD port of the [Dart SDK](https://dart.dev/), `lang/dart`. It builds the full SDK natively on FreeBSD: the VM, the `dart` tool (`create`, `pub`, `analyze`, `format`, `test`, `run`) and the compilers (`dart compile exe`, `js` and `wasm`).
 
-**Status:** `lang/dart` is in the FreeBSD ports tree at Dart 3.13.5; this repository holds the port's next version, Dart 3.14.1, for FreeBSD 14.5 and later. On amd64 it builds and passes `poudriere testport` on FreeBSD 15.1 and 14.5. On aarch64, FreeBSD's package builders have built the 3.13.5 port natively on arm64 hardware; the 3.14.1 aarch64 bootstrap was cross-compiled and so far only tested under emulation (see [`docs/bootstrap.md`](docs/bootstrap.md#aarch64)). Reports from aarch64 hardware are welcome.
+**Status:** `lang/dart` is in the FreeBSD ports tree (see [FreshPorts](https://www.freshports.org/lang/dart/) for its current version); this repository holds the port's next version (`DISTVERSION` in [`lang/dart/Makefile`](lang/dart/Makefile)). It needs FreeBSD 14.5 or later. Every release is built and tested on amd64 by CI (see [Tests](#tests)). On aarch64, FreeBSD's package builders build the port natively; reports from aarch64 hardware are welcome.
 
 ## Installing
 
@@ -20,32 +20,28 @@ The SDK installs to `/usr/local/lib/dart`, with `dart` and `dartaotruntime` link
 
 ## What the port downloads
 
-The port needs two files: the Dart SDK's source, and an already-built Dart SDK to run the Dart parts of the build (like the bootstrap compiler `lang/go` and `lang/rust` use). Dart publishes neither a source tarball nor FreeBSD binaries, so both come from this repository's [releases](https://github.com/bsd-dartboard/dart-sdk-freebsd/releases):
+The port needs two files: the Dart SDK's source, and an already-built Dart SDK to run the Dart parts of the build (like the bootstrap compiler `lang/go` and `lang/rust` use). Dart publishes neither a source tarball nor FreeBSD binaries, so both come from this repository's [releases](https://github.com/bsd-dartboard/dart-sdk-freebsd/releases). CI publishes one for every stable Dart release, usually within a day:
 
-- **`dart-sdk-<version>-src.tar.xz`, the source:** the Dart SDK at the release tag, with the dependencies from its `DEPS` file, made on FreeBSD by [`tools/make-dist.sh`](tools/make-dist.sh). The script pins its tools, so with the same GNU tar and xz versions it reproduces the published file byte for byte. The prebuilt Linux and macOS toolchains are left out; the port uses FreeBSD's clang, gn and ninja.
-- **`dart-sdk-<version>-bootstrap-freebsd15-<arch>.tar.xz`, the bootstrap:** a compiled Dart SDK for FreeBSD, one per architecture (`amd64`, `aarch64`). The build runs it but doesn't install it. Each new one is built on FreeBSD by the previous one; [`docs/bootstrap.md`](docs/bootstrap.md) explains how.
+- **`dart-sdk-<version>-src.tar.xz`, the source:** the Dart SDK at the release tag, with the dependencies from its `DEPS` file, made by [`tools/make-dist.sh`](tools/make-dist.sh). The prebuilt Linux and macOS toolchains are left out; the port uses FreeBSD's clang, gn and ninja. The script pins its tools, so with the same GNU tar and xz versions it reproduces the published file byte for byte.
+- **`dart-sdk-<version>-bootstrap-freebsd15-<arch>.tar.xz`, the bootstrap:** a compiled Dart SDK for FreeBSD. The build runs it but doesn't install it. CI builds the amd64 one with an earlier FreeBSD SDK; the aarch64 one is built as [`docs/bootstrap.md`](docs/bootstrap.md) describes. The port doesn't need a new bootstrap for every version: `BOOTSTRAP_VERSION` names an earlier release whose SDK can still build this one, so patch releases reuse its bootstraps for every architecture.
 
-The very first bootstrap came from Linux, and so did the first 3.13.5 source distfile, before it was replaced by the FreeBSD-made one; [`initial-bootstrap/`](initial-bootstrap/) records how.
+The very first bootstrap came from Linux, and so did the first source distfile, before it was replaced by a FreeBSD-made one; [`initial-bootstrap/`](initial-bootstrap/) records how.
 
 ## The patches
 
 The port applies its changes from [`lang/dart/files/`](lang/dart/files/): ordinary `make makepatch` patches, one per patched source file.
 
-The same changes are also in [`patches/3.14.1/`](patches/3.14.1/) as a `git format-patch` series (and in [`patches/3.13.5/`](patches/3.13.5/) for the previous version), one change per commit, with a commit message explaining each one. That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
+The same changes are also in [`patches/`](patches/), one directory per version, as a `git format-patch` series: one change per commit, with a commit message explaining each one. That series is easier to read and review; the port doesn't use it. [`tools/to-makepatch.sh`](tools/to-makepatch.sh) regenerates `lang/dart/files/` from it.
 
-FreeBSD is built as a variant of Linux, which the Dart VM already does (`__FreeBSD__` maps to `DART_HOST_OS_LINUX`). The FreeBSD-specific changes are guarded so they don't affect other platforms. The series is written to be sent to the Dart project; versions rebased onto Dart's current `main` are on [`pattems/dart-sdk`](https://github.com/bsd-dartboard/dart-sdk/branches).
+The port builds FreeBSD as a variant of Linux, which the Dart VM already does (`__FreeBSD__` maps to `DART_HOST_OS_LINUX`). The FreeBSD-specific changes are guarded so they don't affect other platforms. A reworked version that makes FreeBSD a platform of its own, proposed to the Dart project, is on the branches of [bsd-dartboard/dart-sdk](https://github.com/bsd-dartboard/dart-sdk/branches).
+
+## Updates
+
+When Dart publishes a stable release, CI here builds and publishes its distfiles (above), then opens a pull request that updates `lang/dart` to it: `distinfo`, `pkg-plist` and the regenerated patches, tested with `poudriere testport` on FreeBSD 15.1 and 14.5 (amd64), with a `git format-patch` against the ports tree's `main` attached to the release for submitting.
 
 ## Tests
 
-For Dart 3.13.5, Dart's VM test suites (`vm`, `standalone`, `ffi`, `lib`, `corelib` and `language`) were run on FreeBSD 15.1 with the port's patches: of 12,629 tests, 12,524 pass and 105 fail. 100 of the failures also fail on Linux with unpatched Dart 3.13.5. The other five fail only on FreeBSD:
-
-| Test | Why it fails on FreeBSD |
-|---|---|
-| `standalone/io/unix_socket_test` | Uses Linux's abstract socket namespace (`@name`) |
-| `standalone/io/raw_datagram_socket_test` | Sends 64 KB UDP datagrams; FreeBSD's default limit is 9,216 bytes (see below) |
-| `standalone/io/regress_21987_test` | Reads `/proc/self/exe` |
-| `vm/dart/exported_symbols_test` | Expects libc++ to be linked statically; FreeBSD links the system libc++ dynamically |
-| `vm/dart/thread_priority_linux_test` | `--worker-thread-priority` isn't supported on FreeBSD and exits by design |
+CI in this repository ([`.github/workflows/release.yml`](.github/workflows/release.yml)) builds every release of the port and runs Dart's VM test suites (`vm`, `standalone`, `ffi`, `lib`, `corelib` and `language`) on FreeBSD 15.1 (amd64) with the port's patches, then compares the results with those of Dart's own Linux test bots for the same commit. Each release has them attached as `test-summary.md`: the totals, and every test that fails only on FreeBSD, with the reason where it's a known platform difference ([`.github/release/known-differences.txt`](.github/release/known-differences.txt)).
 
 ## Notes for Dart programs
 

@@ -1,0 +1,45 @@
+# Daily: if Dart has tagged a stable release this repository has no release
+# for yet, start release.yml for it (or for the next step of the bootstrap
+# chain leading to it; see tools/release-plan.py). A tag whose release run
+# already ran, successfully or not, isn't started again: rerun release.yml
+# by hand after fixing what failed.
+name: Release check
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the next release to build
+        id: next
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I tools/release-plan.py next
+
+      - name: Start its release build
+        if: steps.next.outputs.target != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ steps.next.outputs.target }}
+          FINAL: ${{ steps.next.outputs.final }}
+        run: |
+          set -eu
+          ran=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow release.yml --limit 200 \
+              --json displayTitle --jq "[.[] | select(.displayTitle == \"Release $TARGET\")] | length")
+          if [ "$ran" -gt 0 ]; then
+            echo "Release $TARGET already ran; not starting it again." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" -f tag="$TARGET" -f final="$FINAL"
+          echo "Started the release build for $TARGET (leading to $FINAL)." | tee -a "$GITHUB_STEP_SUMMARY"
