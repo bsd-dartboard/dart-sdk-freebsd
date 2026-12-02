@@ -53,7 +53,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 -I tools/port-update.py "$TAG"
+          # Its key=value outputs also go to port-info.env, for the VM steps.
+          python3 -I tools/port-update.py "$TAG" | tee port-info.env
           git status --short
 
       - name: Start the FreeBSD VM
@@ -73,6 +74,13 @@ jobs:
             set -eu
             git clone -q --depth 1 https://github.com/freebsd/freebsd-ports.git "$HOME/ports"
             echo "ports tree: $(git -C "$HOME/ports" log -1 --format='%h %cs')"
+            # What the ports tree has now, before lang/dart is replaced below.
+            mk=$HOME/ports/lang/dart/Makefile
+            {
+              echo "tree_version=$(sed -n 's/^DISTVERSION=[[:space:]]*//p' "$mk")"
+              echo "tree_bootstrap=$(sed -n 's/^BOOTSTRAP_VERSION=[[:space:]]*//p' "$mk")"
+              grep -q 'bsd-dartboard' "$mk" && echo "tree_sites=bsd-dartboard" || echo "tree_sites=old"
+            } | tee "$HOME/tree-info.env"
 
       - name: Regenerate lang/dart/files, portlint
         timeout-minutes: 60
@@ -92,13 +100,72 @@ jobs:
           portlint -AC "$P/lang/dart" > portlint.txt 2>&1 || true
           cat portlint.txt
 
+      # The Bugzilla attachment, made the way tools/fbsd-format-patch.sh
+      # does on a FreeBSD machine: a git format-patch against the tip of
+      # ports main (git.FreeBSD.org), committed as the maintainer. And the
+      # ports that depend on lang/dart directly.
+      - name: Ports patch, dependents
+        timeout-minutes: 20
+        shell: freebsd {0}
+        run: |
+          set -eu
+          . ./port-info.env
+          . "$HOME/tree-info.env"
+          # Direct dependents: ports that name lang/dart as a dependency.
+          grep -rlF --include='Makefile*' ':lang/dart' "$HOME/ports" |
+              sed "s#^$HOME/ports/##; s#/Makefile.*##" | grep -vx 'lang/dart' | sort -u > dependents.txt || true
+          echo "direct dependents: $(wc -l < dependents.txt)"; cat dependents.txt
+          # The commit message.
+          {
+            echo "lang/dart: Update to $TAG"
+            echo
+            echo "Changes: https://github.com/dart-lang/sdk/blob/$TAG/CHANGELOG.md"
+            echo
+            if [ "$patches_from" != "patches/$TAG" ]; then
+              echo "- The patches are unchanged from ${patches_from#patches/}; files/ is"
+              echo "  regenerated against $TAG"
+            else
+              echo "- Rebase the patches onto $TAG"
+            fi
+            if [ "$bootstrap_version" = "$tree_bootstrap" ]; then
+              echo "- Keep the $bootstrap_version bootstraps, which build $TAG"
+            else
+              echo "- Use the $bootstrap_version bootstraps"
+            fi
+            if [ "$tree_sites" != bsd-dartboard ]; then
+              echo "- Fetch the distfiles from github.com/bsd-dartboard/dart-sdk-freebsd,"
+              echo "  where the repository moved, with the bootstraps in a MASTER_SITES"
+              echo "  group of their own, so later updates can keep using them"
+            fi
+          } > commit-msg.txt
+          cat commit-msg.txt
+          W=$HOME/fp
+          rm -rf "$W" && mkdir -p "$W/ports" "$W/out"
+          git -C "$W/ports" init -q
+          git -C "$W/ports" remote add origin https://git.FreeBSD.org/ports.git
+          git -C "$W/ports" fetch -q --depth 1 --filter=blob:none origin main
+          git -C "$W/ports" sparse-checkout set --no-cone /lang/dart/
+          git -C "$W/ports" checkout -q FETCH_HEAD
+          rm -rf "$W/ports/lang/dart" && cp -R lang/dart "$W/ports/lang/dart"
+          if grep -rlI "$(printf '\r')" "$W/ports/lang/dart" commit-msg.txt; then
+            echo "CR in the port or the commit message" >&2; exit 1
+          fi
+          git -C "$W/ports" add -A lang/dart
+          git -C "$W/ports" -c user.name=Pattems -c user.email=patrick@crandol.com commit -q -F "$PWD/commit-msg.txt"
+          git -C "$W/ports" format-patch -q -1 -o "$W/out"
+          echo "base=$(git -C "$W/ports" rev-parse --short=12 HEAD~1)" | tee -a port-info.env
+          echo "tree_version=$tree_version" >> port-info.env
+          cp "$W/out"/*.patch .
+          ls -l ./*.patch
+
       - name: Fetch the updated port
         if: always()
         run: |
           rsync -a --delete -e ssh "freebsd:$GITHUB_WORKSPACE/lang/dart/" lang/dart/ || true
-          for f in makepatch.log portlint.txt; do
+          for f in makepatch.log portlint.txt dependents.txt commit-msg.txt port-info.env; do
             scp -q "freebsd:$GITHUB_WORKSPACE/$f" . 2>/dev/null || echo "no $f"
           done
+          scp -q "freebsd:$GITHUB_WORKSPACE/0001-*.patch" . 2>/dev/null || echo "no patch"
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -109,6 +176,10 @@ jobs:
             patches/${{ inputs.tag }}/
             makepatch.log
             portlint.txt
+            dependents.txt
+            commit-msg.txt
+            port-info.env
+            0001-*.patch
           if-no-files-found: ignore
 
   testport:
@@ -252,6 +323,17 @@ jobs:
           [ "$PATCHES_FROM" = "patches/$TAG" ] && patches="patches/$TAG" ||
               patches="patches/$TAG, a copy of $PATCHES_FROM, which applies unchanged"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p test-summary.md -O test-summary.md || :
+          # The ports patch goes on the release, next to the distfiles.
+          . results/port/port-info.env
+          patch_file=$(ls results/port/0001-*.patch 2>/dev/null | head -1)
+          patch_line="no ports patch (the update job failed before making it)"
+          if [ -n "$patch_file" ]; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$patch_file"
+            patch_name=$(basename "$patch_file")
+            patch_line="[$patch_name]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$patch_name), against ports main $base"
+          fi
+          deps=$(cat results/port/dependents.txt 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
+          if [ -n "$deps" ]; then dep_line="Direct dependents: $deps."; else dep_line="No ports depend on lang/dart."; fi
           {
             echo "Port update from $OLD to $TAG, made by [port-update.yml]($run_url) from the [$TAG release]($rel_url)."
             echo
@@ -268,14 +350,20 @@ jobs:
             echo
             echo "### Draft for Bugzilla"
             echo
+            echo "- **Summary:** lang/dart: Update to $TAG"
+            echo "- **Attachment:** $patch_line (git format-patch made on FreeBSD; replaces $tree_version in the ports tree)"
+            echo "- **Attachment description:** lang/dart: Update to $TAG (git format-patch)"
+            echo
             echo '```'
-            echo "lang/dart: Update to $TAG"
+            echo "Update to $TAG."
             echo
-            echo "Update lang/dart from $OLD to $TAG."
+            sed -n '3,$p' results/port/commit-msg.txt 2>/dev/null || true
             echo
-            echo "Tested: poudriere testport on 15.1 and 14.5 (amd64); Dart's VM test"
-            echo "suites on FreeBSD 15.1 amd64, compared with Dart's Linux bots:"
-            echo "$rel_url"
+            echo "Tested: poudriere testport on 15.1-RELEASE and 14.5-RELEASE amd64"
+            echo "($run_url)."
+            echo "Dart's VM test suites on FreeBSD 15.1 amd64, compared with Dart's Linux"
+            echo "test bots for the same commit: $rel_url"
+            echo "aarch64 was not tested; it uses the $BOOT bootstrap. $dep_line"
             echo '```'
             echo
             if [ -f test-summary.md ]; then cat test-summary.md; fi
