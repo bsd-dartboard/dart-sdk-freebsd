@@ -135,11 +135,15 @@ jobs:
             echo
             echo "Changes: https://github.com/dart-lang/sdk/blob/$TAG/CHANGELOG.md"
             echo
-            if [ "$patches_from" != "patches/$TAG" ]; then
-              echo "- The patches are unchanged from ${patches_from#patches/}; files/ is"
+            # Relative to what the ports tree has, which can be older than
+            # this repository's previous version (an update not committed yet).
+            if [ "$patches_from" = "patches/$TAG" ]; then
+              echo "- Rebase the patches onto $TAG"
+            elif [ "${patches_from#patches/}" = "$tree_version" ]; then
+              echo "- The patches are unchanged from $tree_version; files/ is"
               echo "  regenerated against $TAG"
             else
-              echo "- Rebase the patches onto $TAG"
+              echo "- Update the patches for $TAG"
             fi
             if [ "$bootstrap_version" = "$tree_bootstrap" ]; then
               echo "- Keep the $bootstrap_version bootstraps, which build $TAG"

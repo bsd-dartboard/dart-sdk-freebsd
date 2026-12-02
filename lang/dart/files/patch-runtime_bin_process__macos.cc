@@ -1,7 +1,3 @@
-Move SignalMap() unchanged into bin/process_signal_map.h (series 0016)
-so the Linux code can use it on FreeBSD (series 0017). The header is
-files/process_signal_map.h. No change on macOS.
-FreeBSD-specific, not submitted upstream yet.
 --- runtime/bin/process_macos.cc.orig	2026-11-17 08:01:24 UTC
 +++ runtime/bin/process_macos.cc
 @@ -23,6 +23,7 @@

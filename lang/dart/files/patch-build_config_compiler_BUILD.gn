@@ -1,7 +1,3 @@
-Build FreeBSD as a Linux variant in GN (series 0003): pass a FreeBSD
---target triple, and don't depend on the CIPD clang's toolchain stamp,
-since FreeBSD uses the base system clang.
-FreeBSD-specific, not submitted upstream yet.
 --- build/config/compiler/BUILD.gn.orig	2026-11-17 08:01:24 UTC
 +++ build/config/compiler/BUILD.gn
 @@ -327,7 +327,15 @@ config("compiler") {

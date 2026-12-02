@@ -1,8 +1,3 @@
-Treat any nonzero boolean socket option value as enabled (series 0002).
-FreeBSD and macOS return the option's flag bit, not 1, so
-broadcastEnabled and similar read back as false.
-Upstream: landed in dart-lang/sdk as ef0e2411d1a (#64551, fixes #50171),
-after 3.14.
 --- runtime/bin/socket_base_posix.cc.orig	2026-11-17 08:01:24 UTC
 +++ runtime/bin/socket_base_posix.cc
 @@ -426,7 +426,7 @@ bool SocketBase::GetNoDelay(intptr_t fd, bool* enabled

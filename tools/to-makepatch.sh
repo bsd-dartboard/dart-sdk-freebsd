@@ -10,9 +10,8 @@
 # applied with -p1 to an extract of <portdir>, every touched file gets a
 # pristine .orig from the distfile so files patched by several commits are
 # diffed against the original, and `make makepatch` writes the port's patches
-# to <outdir>/files. makepatch keeps the comment header of each existing
-# patch in <portdir>/files, so add one by hand for a newly patched file.
-# Files the series adds are not patches: they are copied to
+# to <outdir>/files, without comment headers: the explanations live in the
+# series' commit messages. Files the series adds are not patches: they are copied to
 # <outdir>/files/<basename>, and the port's post-patch target must install
 # them. Finally the new patches are applied to a fresh extract the way the
 # port does and the trees are compared.
@@ -81,22 +80,10 @@ done < "$W/touched"
 echo "touched: $(wc -l < "$W/touched") files ($(wc -l < "$W/new") new," \
     "$(grep -cE "$TESTRE" "$W/touched") test files skipped)"
 
-# 3. makepatch. The existing patches stay so that makepatch keeps their
-# comments; drop those for files the series no longer patches.
-for p in "$W/a/lang/dart/files"/patch-*; do
-	[ -e "$p" ] || continue
-	t=$(sed -n 's|^+++ \([^[:blank:]]*\).*|\1|p' "$p")
-	if ! grep -qxF "$t" "$W/patched"; then
-		echo "  dropped: $(basename "$p") ($t)"
-		rm "$p"
-	fi
-done
+# 3. makepatch, from scratch: makepatch would keep the comment headers of
+# existing patches.
+rm -f "$W/a/lang/dart/files"/patch-*
 make -C "$W/a/lang/dart" WRKDIRPREFIX="$W/wa" makepatch >/dev/null
-for p in "$W/a/lang/dart/files"/patch-*; do
-	if head -1 "$p" | grep -q '^--- '; then
-		echo "  no header yet: $(basename "$p")"
-	fi
-done
 for n in "$W/newfiles"/*; do
 	[ -e "$n" ] && cp -p "$n" "$W/a/lang/dart/files/"
 done
