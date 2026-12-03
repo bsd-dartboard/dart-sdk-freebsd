@@ -43,8 +43,16 @@ jobs:
     outputs:
       old_version: ${{ steps.update.outputs.old_version }}
       bootstrap_version: ${{ steps.update.outputs.bootstrap_version }}
+      cache_suffix: ${{ steps.cache.outputs.suffix }}
     steps:
       - uses: actions/checkout@v7
+
+      # A new VM image every month, so the cached packages and the jails'
+      # patch level stay current. The later jobs take it from here, so one
+      # run always uses one image.
+      - name: VM cache key
+        id: cache
+        run: echo "suffix=pkgs-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
 
       - name: Update lang/dart
         id: update
@@ -67,7 +75,7 @@ jobs:
           # The same prepare script as the testport jobs (keep them identical),
           # so all three restore one cached image.
           cache-after-prepare: true
-          cache-after-prepare-key-suffix: pkgs-2026-12
+          cache-after-prepare-key-suffix: ${{ steps.cache.outputs.suffix }}
           prepare: |
             pkg install -y poudriere git portlint
             cat > /usr/local/etc/poudriere.conf <<'EOF'
@@ -223,7 +231,7 @@ jobs:
           # them builds a new image. The same prepare script as the update
           # job (keep them identical), so all three restore one image.
           cache-after-prepare: true
-          cache-after-prepare-key-suffix: pkgs-2026-12
+          cache-after-prepare-key-suffix: ${{ needs.update.outputs.cache_suffix }}
           prepare: |
             pkg install -y poudriere git portlint
             cat > /usr/local/etc/poudriere.conf <<'EOF'

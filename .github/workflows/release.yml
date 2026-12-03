@@ -134,6 +134,11 @@ jobs:
           key: release-x64-ccache-${{ github.run_id }}
           restore-keys: release-x64-ccache-
 
+      # A new VM image every month, so the cached packages stay current.
+      - name: VM cache key
+        id: cache
+        run: echo "suffix=pkgs-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
+
       - name: Start the FreeBSD VM
         timeout-minutes: 30
         uses: vmactions/freebsd-vm@v1.6.0
@@ -147,7 +152,7 @@ jobs:
           # are passed into the VM).
           envs: TAG SUITES
           cache-after-prepare: true
-          cache-after-prepare-key-suffix: pkgs-2026-12
+          cache-after-prepare-key-suffix: ${{ steps.cache.outputs.suffix }}
           # Several standalone/io tests run bash scripts.
           prepare: |
             pkg install -y gn ninja python3 git bash ccache4
