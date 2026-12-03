@@ -119,6 +119,11 @@ jobs:
           rm -rf "$P/lang/dart" && cp -R lang/dart "$P/lang/dart"
           portlint -AC "$P/lang/dart" > portlint.txt 2>&1 || true
           cat portlint.txt
+          # Every VM step starts with a fresh copy of the runner's workspace,
+          # so the next step takes the updated port from here.
+          rm -rf "$HOME/out" && mkdir -p "$HOME/out"
+          cp -R lang/dart "$HOME/out/dart"
+          cp makepatch.log portlint.txt "$HOME/out/"
 
       # The Bugzilla attachment, made the way tools/fbsd-format-patch.sh
       # does on a FreeBSD machine: a git format-patch against the tip of
@@ -129,6 +134,8 @@ jobs:
         shell: freebsd {0}
         run: |
           set -eu
+          rm -rf lang/dart && cp -R "$HOME/out/dart" lang/dart
+          cp "$HOME/out/makepatch.log" "$HOME/out/portlint.txt" .
           . ./port-info.env
           . "$HOME/tree-info.env"
           # Direct dependents: ports that name lang/dart as a dependency.
