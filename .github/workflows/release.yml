@@ -140,7 +140,7 @@ jobs:
         run: echo "suffix=pkgs-$(date -u +%Y-%m)" | tee -a "$GITHUB_OUTPUT"
 
       - name: Start the FreeBSD VM
-        timeout-minutes: 30
+        timeout-minutes: 60
         uses: vmactions/freebsd-vm@v1.6.0
         with:
           release: "15.1-zfs"
