@@ -9,8 +9,11 @@
 #            packages (-b latest) and the distfiles fetched through the
 #            port's own MASTER_SITES.
 # pr:        pushes update/<version> and opens (or updates) the pull
-#            request, with the results, the release's test summary and a
-#            draft for the Bugzilla report.
+#            request, with the results, the release's test summary, the
+#            VM snapshot hash and kernel format compared with the ports
+#            tree's version (tools/vm-abi.py: when they change, ports that
+#            ship Dart snapshots, like Flutter, need rebuilding in the same
+#            commit) and a draft for the Bugzilla report.
 #
 # Started by release.yml after it publishes a stable release, or by hand.
 name: Port update
@@ -357,6 +360,22 @@ jobs:
             patch_name=$(basename "$patch_file")
             patch_line="[$patch_name]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$patch_name), against ports main $base"
           fi
+          # The VM snapshot hash and kernel format against the version in the
+          # ports tree. A release from before vm-abi.txt existed: read the
+          # hash from its bootstrap SDK's dart binary instead.
+          old_ver=${tree_version:-$OLD}
+          abi_lines="- VM snapshot hash: not compared (no vm-abi.txt in the $TAG release)."
+          if gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p vm-abi.txt -O vm-abi-new.txt; then
+            abi_lines="- VM snapshot hash: not compared (nothing to compare with in the $old_ver release)."
+            if gh release download "$old_ver" --repo "$GITHUB_REPOSITORY" -p vm-abi.txt -O vm-abi-old.txt ||
+                { boot=dart-sdk-$old_ver-bootstrap-freebsd15-amd64.tar.xz &&
+                  gh release download "$old_ver" --repo "$GITHUB_REPOSITORY" -p "$boot" -O "$RUNNER_TEMP/$boot" &&
+                  tar -xJf "$RUNNER_TEMP/$boot" -C "$RUNNER_TEMP" dart-sdk/bin/dart &&
+                  python3 -I tools/vm-abi.py binary "$RUNNER_TEMP/dart-sdk/bin/dart" > vm-abi-old.txt; }; then
+              abi_lines=$(python3 -I tools/vm-abi.py compare vm-abi-old.txt vm-abi-new.txt "$old_ver" "$TAG")
+            fi
+          fi
+          echo "$abi_lines" | tee -a "$GITHUB_STEP_SUMMARY"
           deps=$(cat results/port/dependents.txt 2>/dev/null | tr '\n' ' ' | sed 's/ $//')
           if [ -n "$deps" ]; then dep_line="Direct dependents: $deps."; else dep_line="No ports depend on lang/dart."; fi
           {
@@ -365,6 +384,7 @@ jobs:
             echo "- \`files/\` regenerated from \`patches/\` with \`tools/to-makepatch.sh\`."
             echo "- Bootstrap: $BOOT."
             echo "- \`poudriere testport -b latest\`: $check"
+            echo "$abi_lines"
             echo
             echo '```'
             cat results/testport-*/*-result.txt 2>/dev/null || echo "no testport results"

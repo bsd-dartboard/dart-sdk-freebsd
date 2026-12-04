@@ -3,7 +3,10 @@
 # tag), and a FreeBSD amd64 SDK built from it with the port's patches and
 # GN arguments, which is the bootstrap the port downloads. The SDK is also
 # smoke-tested and runs Dart's VM test suites, compared with Dart's own
-# Linux bots for the same commit (tools/compare-results.py).
+# Linux bots for the same commit (tools/compare-results.py). The release
+# also gets vm-abi.txt: the VM's snapshot hash and kernel format version
+# (tools/vm-abi.py), which port-update.yml compares with the ports tree's
+# version, for ports that ship Dart snapshots (Flutter).
 #
 # Started by release-check.yml when Dart tags a new stable release, or by
 # hand. tools/release-plan.py picks the host SDK. The patch set is patches/,
@@ -126,6 +129,11 @@ jobs:
           tar -xJf "$RUNNER_TEMP/host.tar.xz" -C sdk/tools/sdks
           rm "$RUNNER_TEMP/host.tar.xz"
           du -sh sdk
+
+      # From the patched source; the smoke test checks that the built dart
+      # has the same snapshot hash.
+      - name: VM snapshot hash and kernel format
+        run: python3 -I port/tools/vm-abi.py source sdk | tee vm-abi.txt
 
       - name: Restore the compiler cache
         uses: actions/cache/restore@v6
@@ -253,6 +261,13 @@ jobs:
           $D run smoke/hello.dart
           $D compile exe smoke/hello.dart -o smoke/hello
           smoke/hello
+          # vm-abi.txt was computed from the source: the binary must agree.
+          built=$(python3 -I port/tools/vm-abi.py binary "$D")
+          grep -qx "$built" vm-abi.txt || {
+            echo "::error::$D has $built, but vm-abi.txt has $(grep snapshot_hash vm-abi.txt)"
+            exit 1
+          }
+          echo "$built (matches vm-abi.txt)"
           cd sdk/out/ReleaseX64
           tar --exclude '*.sym' -cf - dart-sdk | xz -T0 -6 \
               > "$GITHUB_WORKSPACE/dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz"
@@ -322,7 +337,7 @@ jobs:
         run: |
           set -eu
           mkdir -p out
-          mv "$DIST/dart-sdk-$TAG-src.tar.xz" "dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz" test-summary.md out/
+          mv "$DIST/dart-sdk-$TAG-src.tar.xz" "dart-sdk-$TAG-bootstrap-freebsd15-amd64.tar.xz" test-summary.md vm-abi.txt out/
           (cd out && sha256sum dart-sdk-*.tar.xz > SHA256SUMS && cat SHA256SUMS)
 
       - name: Keep the files as workflow artifacts
@@ -348,7 +363,7 @@ jobs:
           for attempt in 1 2 3; do
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target main \
                 --title "Dart SDK $TAG distfiles" --notes-file out/test-summary.md $flags \
-                out/dart-sdk-*.tar.xz out/SHA256SUMS out/test-summary.md && exit 0
+                out/dart-sdk-*.tar.xz out/SHA256SUMS out/test-summary.md out/vm-abi.txt && exit 0
             sleep 60
             if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > /dev/null 2>&1; then
               echo "The release is published."
@@ -386,4 +401,6 @@ jobs:
             timings.txt
             test-summary.md
             out/test-summary.md
+            vm-abi.txt
+            out/vm-abi.txt
           if-no-files-found: ignore
