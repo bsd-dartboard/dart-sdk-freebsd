@@ -1,4 +1,4 @@
---- third_party/zlib/cpu_features.c.orig	2026-09-29 08:00:52 UTC
+--- third_party/zlib/cpu_features.c.orig	2026-12-08 08:01:08 UTC
 +++ third_party/zlib/cpu_features.c
 @@ -39,7 +39,8 @@ int ZLIB_INTERNAL riscv_cpu_enable_vclmul = 0;
  #ifndef CPU_NO_SIMD

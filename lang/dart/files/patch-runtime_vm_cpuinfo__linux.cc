@@ -1,4 +1,4 @@
---- runtime/vm/cpuinfo_linux.cc.orig	2026-09-29 08:00:52 UTC
+--- runtime/vm/cpuinfo_linux.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/vm/cpuinfo_linux.cc
 @@ -5,6 +5,11 @@
  #include "vm/globals.h"

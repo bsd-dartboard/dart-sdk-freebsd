@@ -1,4 +1,4 @@
---- runtime/platform/platform_sources.gni.orig	2026-09-29 08:00:52 UTC
+--- runtime/platform/platform_sources.gni.orig	2026-12-08 08:01:08 UTC
 +++ runtime/platform/platform_sources.gni
 @@ -16,6 +16,7 @@ platform_sources = [
    "floating_point_win.cc",

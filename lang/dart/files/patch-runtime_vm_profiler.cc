@@ -1,4 +1,4 @@
---- runtime/vm/profiler.cc.orig	2026-11-17 08:01:24 UTC
+--- runtime/vm/profiler.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/vm/profiler.cc
 @@ -2091,20 +2091,24 @@ void SampleBlockProcessor::Shutdown() {
    processor_thread_id_ = OSThread::kInvalidThreadJoinId;

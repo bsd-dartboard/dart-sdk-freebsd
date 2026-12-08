@@ -1,4 +1,4 @@
---- runtime/vm/os_thread_linux.cc.orig	2026-09-29 08:00:52 UTC
+--- runtime/vm/os_thread_linux.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/vm/os_thread_linux.cc
 @@ -14,6 +14,10 @@
  #include <sys/syscall.h>

@@ -1,4 +1,4 @@
---- runtime/bin/eventhandler_macos.cc.orig	2026-09-29 08:00:52 UTC
+--- runtime/bin/eventhandler_macos.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/bin/eventhandler_macos.cc
 @@ -3,7 +3,7 @@
  // BSD-style license that can be found in the LICENSE file.

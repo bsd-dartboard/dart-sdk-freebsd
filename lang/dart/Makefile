@@ -1,5 +1,5 @@
 PORTNAME=	dart
-DISTVERSION=	3.14.2
+DISTVERSION=	3.14.3
 CATEGORIES=	lang
 MASTER_SITES=	https://github.com/bsd-dartboard/dart-sdk-freebsd/releases/download/${DISTVERSION}/:src \
 		https://github.com/bsd-dartboard/dart-sdk-freebsd/releases/download/${BOOTSTRAP_VERSION}/:bootstrap

@@ -1,4 +1,4 @@
---- build/config/BUILDCONFIG.gn.orig	2026-11-17 08:01:24 UTC
+--- build/config/BUILDCONFIG.gn.orig	2026-12-08 08:01:08 UTC
 +++ build/config/BUILDCONFIG.gn
 @@ -117,7 +117,8 @@ declare_args() {
  

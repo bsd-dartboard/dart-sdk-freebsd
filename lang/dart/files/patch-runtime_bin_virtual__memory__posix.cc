@@ -1,4 +1,4 @@
---- runtime/bin/virtual_memory_posix.cc.orig	2026-09-29 08:00:52 UTC
+--- runtime/bin/virtual_memory_posix.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/bin/virtual_memory_posix.cc
 @@ -12,7 +12,8 @@
  #include <sys/mman.h>
