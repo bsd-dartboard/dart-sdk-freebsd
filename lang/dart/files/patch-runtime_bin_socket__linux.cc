@@ -1,4 +1,4 @@
---- runtime/bin/socket_linux.cc.orig	2026-09-29 08:00:52 UTC
+--- runtime/bin/socket_linux.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/bin/socket_linux.cc
 @@ -132,6 +132,12 @@ intptr_t Socket::CreateBindDatagram(const RawAddr& add
      int optval = 1;

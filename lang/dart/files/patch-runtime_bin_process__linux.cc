@@ -1,4 +1,4 @@
---- runtime/bin/process_linux.cc.orig	2026-11-17 08:01:24 UTC
+--- runtime/bin/process_linux.cc.orig	2026-12-08 08:01:08 UTC
 +++ runtime/bin/process_linux.cc
 @@ -17,13 +17,22 @@
  #include <sys/wait.h>      // NOLINT

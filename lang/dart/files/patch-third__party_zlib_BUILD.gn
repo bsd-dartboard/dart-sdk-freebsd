@@ -1,4 +1,4 @@
---- third_party/zlib/BUILD.gn.orig	2026-09-29 08:00:52 UTC
+--- third_party/zlib/BUILD.gn.orig	2026-12-08 08:01:08 UTC
 +++ third_party/zlib/BUILD.gn
 @@ -123,6 +123,8 @@ if (use_arm_neon_optimizations) {
      defines = [ "CRC32_ARMV8_CRC32" ]

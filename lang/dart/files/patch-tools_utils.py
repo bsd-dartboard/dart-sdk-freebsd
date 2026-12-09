@@ -1,4 +1,4 @@
---- tools/utils.py.orig	2026-11-17 08:01:24 UTC
+--- tools/utils.py.orig	2026-12-08 08:01:08 UTC
 +++ tools/utils.py
 @@ -1007,7 +1007,7 @@ def FileDescriptorLimitIncreaser():
      if osname == 'macos':

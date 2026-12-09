@@ -1,4 +1,4 @@
---- sdk/BUILD.gn.orig	2026-11-17 08:01:24 UTC
+--- sdk/BUILD.gn.orig	2026-12-08 08:01:08 UTC
 +++ sdk/BUILD.gn
 @@ -192,7 +192,8 @@ if ((dart_target_arch == "x64" || dart_target_arch == 
  # dart2bytecode is an AOT snapshot, which is not supported on the ia32

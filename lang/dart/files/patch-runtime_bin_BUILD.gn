@@ -1,4 +1,4 @@
---- runtime/bin/BUILD.gn.orig	2026-11-17 08:01:24 UTC
+--- runtime/bin/BUILD.gn.orig	2026-12-08 08:01:08 UTC
 +++ runtime/bin/BUILD.gn
 @@ -1203,10 +1203,10 @@ source_set("run_vm_tests_set") {
      configs += [ "..:dart_precompiler_config" ]

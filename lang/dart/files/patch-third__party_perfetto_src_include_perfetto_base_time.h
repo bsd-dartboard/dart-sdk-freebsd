@@ -1,4 +1,4 @@
---- third_party/perfetto/src/include/perfetto/base/time.h.orig	2026-09-29 08:00:52 UTC
+--- third_party/perfetto/src/include/perfetto/base/time.h.orig	2026-12-08 08:01:08 UTC
 +++ third_party/perfetto/src/include/perfetto/base/time.h
 @@ -181,7 +181,12 @@ inline TimeNanos GetWallTimeRawNs() {
  }

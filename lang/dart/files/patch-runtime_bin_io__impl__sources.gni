@@ -1,4 +1,4 @@
---- runtime/bin/io_impl_sources.gni.orig	2026-09-29 08:00:52 UTC
+--- runtime/bin/io_impl_sources.gni.orig	2026-12-08 08:01:08 UTC
 +++ runtime/bin/io_impl_sources.gni
 @@ -51,6 +51,7 @@ io_impl_sources = [
    "process_fuchsia.cc",

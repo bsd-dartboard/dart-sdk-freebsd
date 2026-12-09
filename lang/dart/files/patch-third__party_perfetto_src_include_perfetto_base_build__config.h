@@ -1,4 +1,4 @@
---- third_party/perfetto/src/include/perfetto/base/build_config.h.orig	2026-09-29 08:00:52 UTC
+--- third_party/perfetto/src/include/perfetto/base/build_config.h.orig	2026-12-08 08:01:08 UTC
 +++ third_party/perfetto/src/include/perfetto/base/build_config.h
 @@ -51,7 +51,9 @@
  #define PERFETTO_BUILDFLAG_DEFINE_PERFETTO_OS_MAC() 1
