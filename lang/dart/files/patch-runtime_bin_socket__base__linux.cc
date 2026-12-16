@@ -1,4 +1,4 @@
---- runtime/bin/socket_base_linux.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/bin/socket_base_linux.cc.orig	2026-12-15 08:00:34 UTC
 +++ runtime/bin/socket_base_linux.cc
 @@ -21,6 +21,7 @@
  #include "bin/file.h"
