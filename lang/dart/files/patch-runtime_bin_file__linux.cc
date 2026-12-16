@@ -1,4 +1,4 @@
---- runtime/bin/file_linux.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/bin/file_linux.cc.orig	2026-12-15 08:00:34 UTC
 +++ runtime/bin/file_linux.cc
 @@ -10,16 +10,21 @@
  #include <errno.h>         // NOLINT

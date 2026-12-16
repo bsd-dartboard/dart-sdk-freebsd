@@ -1,4 +1,4 @@
---- runtime/vm/os_linux.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/vm/os_linux.cc.orig	2026-12-15 08:00:34 UTC
 +++ runtime/vm/os_linux.cc
 @@ -22,6 +22,13 @@
  #include <time.h>          // NOLINT

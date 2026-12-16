@@ -1,6 +1,6 @@
-TIMESTAMP = 1796760044
-SHA256 (dart/dart-sdk-3.14.3-src.tar.xz) = 095d7bc3a6b8b55d3c8af7bdd3b1ab24b49191425a6eaec27946bb1cef27c9ac
-SIZE (dart/dart-sdk-3.14.3-src.tar.xz) = 198970708
+TIMESTAMP = 1797392775
+SHA256 (dart/dart-sdk-3.14.4-src.tar.xz) = 6ca1fd1f9d315ff84e1a5fa94ac621fec1aa879480c482e700d44b3e3b79de4c
+SIZE (dart/dart-sdk-3.14.4-src.tar.xz) = 199071864
 SHA256 (dart/dart-sdk-3.14.1-bootstrap-freebsd15-aarch64.tar.xz) = ee63891fc4c0559a711a1a2cdfcd5c0fff01384d9b70a30f2d501aa36b393544
 SIZE (dart/dart-sdk-3.14.1-bootstrap-freebsd15-aarch64.tar.xz) = 102670132
 SHA256 (dart/dart-sdk-3.14.1-bootstrap-freebsd15-amd64.tar.xz) = bcc2a4375b95d9a8c92d03586058a38d7d3c4cc0fddb5ea6deb4db0cc3a82075
