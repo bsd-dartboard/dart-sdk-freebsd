@@ -1,4 +1,4 @@
---- third_party/perfetto/src/src/base/subprocess_posix.cc.orig	2026-12-08 08:01:08 UTC
+--- third_party/perfetto/src/src/base/subprocess_posix.cc.orig	2026-12-22 08:00:35 UTC
 +++ third_party/perfetto/src/src/base/subprocess_posix.cc
 @@ -35,7 +35,9 @@
  #include <thread>

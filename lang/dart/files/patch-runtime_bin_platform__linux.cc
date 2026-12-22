@@ -1,4 +1,4 @@
---- runtime/bin/platform_linux.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/bin/platform_linux.cc.orig	2026-12-22 08:00:35 UTC
 +++ runtime/bin/platform_linux.cc
 @@ -10,7 +10,6 @@
  #include <errno.h>
