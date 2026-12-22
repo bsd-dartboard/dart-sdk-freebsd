@@ -1,4 +1,4 @@
---- runtime/bin/exe_utils.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/bin/exe_utils.cc.orig	2026-12-22 08:00:35 UTC
 +++ runtime/bin/exe_utils.cc
 @@ -4,6 +4,10 @@
  

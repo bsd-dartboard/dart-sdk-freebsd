@@ -1,4 +1,4 @@
---- runtime/bin/process_macos.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/bin/process_macos.cc.orig	2026-12-22 08:00:35 UTC
 +++ runtime/bin/process_macos.cc
 @@ -23,6 +23,7 @@
  #include "bin/fdutils.h"

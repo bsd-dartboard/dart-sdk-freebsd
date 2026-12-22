@@ -1,4 +1,4 @@
---- runtime/bin/file_system_watcher_linux.cc.orig	2026-12-08 08:01:08 UTC
+--- runtime/bin/file_system_watcher_linux.cc.orig	2026-12-22 08:00:35 UTC
 +++ runtime/bin/file_system_watcher_linux.cc
 @@ -123,6 +123,21 @@ Dart_Handle FileSystemWatcher::ReadEvents(intptr_t id,
      if ((e->mask & IN_IGNORED) == 0) {
